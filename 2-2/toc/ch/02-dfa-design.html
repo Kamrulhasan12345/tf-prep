@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFA design: states as memory · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part I · Regular languages</div>
+<h1>DFA design: states as memory</h1>
+<p class="lede">A DFA is a gatekeeper with a notepad that holds exactly one of a few fixed notes. Designing one is deciding what the notes must say.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li>A <b>state</b> is a note the machine keeps: "what I have seen so far that still matters".</li>
+<li>A DFA reads one symbol at a time, follows exactly <b>one</b> arrow, never looks back.</li>
+<li><b>Design = decide what to remember, one state per different memory, then fill every (state, symbol) cell.</b></li>
+<li>Strings you must <b>never</b> accept go to a <b>dead state</b> that loops forever.</li>
+<li>Counting patterns use <b>remainders</b>; "last k symbols" needs <b>2<sup>k</sup></b> states; two conditions at once use <b>pairs</b> of states.</li>
+</ol></div>
+
+<h2>1. A story: the door lock that remembers</h2>
+<p>A door unlocks the first time someone presses <b>1, 1</b> in a row, and then stays unlocked whatever is pressed after. The lock has no screen and no memory chip for the whole history. It only has a little dial with three positions:</p>
+<div class="tbl"><table>
+<tr><th>Dial position</th><th>It means</th></tr>
+<tr><td><code>q0</code></td><td>nothing useful yet (last digit was 0, or nothing pressed)</td></tr>
+<tr><td><code>q1</code></td><td>the last digit was 1; one more 1 and we are there</td></tr>
+<tr><td><code>q2</code></td><td>we have seen 1,1: <b>open</b>, and it stays open</td></tr>
+</table></div>
+<p>Each key press turns the dial according to a fixed rule. That is a DFA. Watch it on <code>01011</code>:</p>
+<div id="t1"></div>
+
+<h2>2. Five tiny ideas</h2>
+<h3>Idea 1: a state is a memory, nothing more</h3>
+<p>Two different histories that need the <b>same future behaviour</b> must land in the same state. Two histories that need <b>different</b> behaviour must land in different states. That is the entire art of DFA design. (Short answer to "role of a state": a state is the machine's only memory; it summarises the input read so far.)</p>
+
+<h3>Idea 2: the five parts</h3>
+<p>A DFA is five things, written <code>(Q, Σ, δ, q₀, F)</code>:</p>
+<div class="tbl"><table>
+<tr><th>Symbol</th><th>Plain words</th><th>In the lock</th></tr>
+<tr><td><code>Q</code></td><td>the finite set of states</td><td>{q0, q1, q2}</td></tr>
+<tr><td><code>Σ</code> (sigma)</td><td>the alphabet</td><td>{0, 1}</td></tr>
+<tr><td><code>δ</code> (delta)</td><td>the <b>rule book</b>: for a state and a symbol, tells the one state to go to</td><td>δ(q1, 1) = q2</td></tr>
+<tr><td><code>q₀</code></td><td>the start state</td><td>q0</td></tr>
+<tr><td><code>F</code></td><td>the set of accepting states (double circles)</td><td>{q2}</td></tr>
+</table></div>
+<p class="muted">Notation note: Hopcroft-Motwani-Ullman use the same five parts and call "run on a whole string" <code>δ̂</code> (delta-hat). Sipser just says "M accepts w".</p>
+<p>A table is the rule book written out. Rows are states, <b>columns are symbols</b>, every cell has exactly one state:</p>
+<div class="tbl"><table class="mat">
+<tr><th></th><th>0</th><th>1</th></tr>
+<tr><td>→ q0</td><td>q0</td><td>q1</td></tr>
+<tr><td>q1</td><td>q0</td><td>q2</td></tr>
+<tr><td>* q2</td><td>q2</td><td>q2</td></tr>
+</table></div>
+<p>(→ marks the start, * marks accepting.)</p>
+
+<h3>Idea 3: "deterministic" means no choices, no gaps</h3>
+<p>In every state, <b>every</b> symbol has <b>exactly one</b> arrow. Count the cells: <code>|Q| × |Σ|</code>. Notice the table size depends on the number of states and symbols, <b>not</b> on how many states accept.</p>
+
+<h3>Idea 4: the dead state</h3>
+<p>Sometimes a string has already broken the rule, and nothing later can fix it ("no aa" and we just read aa). We send it to a <b>dead state</b>: a non-accepting state with a loop on every symbol. It is the lock jamming forever. Without it, the table has holes, and it is not a DFA.</p>
+
+<h3>Idea 5: the start state accepts exactly when ε is in the language</h3>
+<p>If the empty string should be accepted, the start state must be an accepting state. Always check ε.</p>
+<div class="trap"><h4>Trap</h4><p>Drawing only the arrows that "matter" and leaving the rest blank. In a DFA, a blank is a bug. Either draw the dead state or say "all missing arrows go to a dead state" only if the question allows it.</p></div>
+
+<h2>3. The design recipe</h2>
+<div class="recipe"><h4>Recipe · DFA design</h4><ol>
+<li><b>Say in one sentence what the machine must remember.</b> If you cannot say it in one sentence, the memory is wrong.</li>
+<li><b>Write the states as meanings</b>, not numbers: "just saw a", "even so far", "dead". Each state = one meaning.</li>
+<li><b>Draw the start state and the arrows</b> from it. Then, for each new state, ask "if I read 0? if I read 1?" and either point to an existing meaning or add a new state.</li>
+<li><b>Fill every cell.</b> Count: states × symbols arrows.</li>
+<li><b>Accepting states</b> = the meanings where the string is currently in the language. Check ε.</li>
+<li><b>Test</b> on ε, one symbol, and one string that should fail near the edge.</li>
+</ol></div>
+
+<h3>Patterns you will meet again and again</h3>
+<div class="tbl"><table>
+<tr><th>Pattern</th><th>What the states remember</th><th>Number of states</th></tr>
+<tr><td>Contains / avoids a substring (e.g. 11, aab)</td><td>how much of the forbidden word is matched at the end; plus a dead or "found" state</td><td>length of word + 1 (+ dead)</td></tr>
+<tr><td>First or last symbol (e.g. begins a, awa)</td><td>"nothing read", "started right", "last symbol was …", plus dead for a wrong start</td><td>3 to 5</td></tr>
+<tr><td>Counting mod k (even number of 1s, divisible by 3)</td><td>the <b>remainder</b>, 0 to k−1</td><td>k</td></tr>
+<tr><td>Reading digits of a number</td><td>remainder: <code>δ(r, d) = (base·r + d) mod k</code></td><td>k</td></tr>
+<tr><td>Running sum that resets</td><td>sum mod k; the reset symbol goes to remainder 0</td><td>k</td></tr>
+<tr><td>k-th symbol from the right</td><td>the last k symbols exactly</td><td><b>2<sup>k</sup></b> (the DFA must remember them all)</td></tr>
+<tr><td>Two conditions together (AND / OR)</td><td>a <b>pair</b>: one memory for each condition</td><td>product of the two sizes</td></tr>
+</table></div>
+
+<h3>The pair trick, one example</h3>
+<p>"Even number of a's <b>and</b> even number of b's". Two separate notes (a-parity, b-parity), so four states, one per pair. An <code>a</code> flips the first note only; a <code>b</code> flips the second only. Accept (even, even). For <b>OR</b> use the same four states and accept every pair where at least one note is right.</p>
+<div id="f2"></div>
+
+<h2>Exam mode</h2>
+<p>DFA design is in every paper: 10 to 17 marks, plus short theory. The exam usually says "state diagram" or "transition table" or both. When it says table, write both: the examiner can then see the dead state.</p>
+
+<div class="write"><h4>What to write · any DFA design question</h4><ol>
+<li>One line: <i>"States remember …"</i> and a legend table meaning for each state.</li>
+<li>The diagram, start arrow drawn, accepting states double-circled, <b>every state has an arrow for every symbol</b>.</li>
+<li>If a table is asked: states as rows, symbols as columns, → on the start row, * on accepting rows.</li>
+<li>Two or three test strings traced, including a short one and ε.</li>
+</ol></div>
+
+<div class="exam"><div class="exam-src">TF 2022-23 Q1(c) · 13 marks</div>
+<div class="exam-q"><p>Construct a DFA for <code>{ w ∈ {a,b}* : neither aa nor bb is a substring }</code>. A transition table is required.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Memory:</b> only the <b>last symbol</b> matters, plus whether we have already broken the rule. Strings with no aa and no bb alternate: abab… or baba….</p>
+<div class="tbl"><table>
+<tr><th>State</th><th>Meaning</th></tr>
+<tr><td><code>S</code></td><td>nothing read yet (accepting, since ε is fine)</td></tr>
+<tr><td><code>A</code></td><td>last symbol was a, no violation</td></tr>
+<tr><td><code>B</code></td><td>last symbol was b, no violation</td></tr>
+<tr><td><code>D</code></td><td>dead: aa or bb has appeared</td></tr>
+</table></div>
+<div id="f3"></div>
+<div class="tbl"><table class="mat">
+<tr><th></th><th>a</th><th>b</th></tr>
+<tr><td>→ * S</td><td>A</td><td>B</td></tr>
+<tr><td>* A</td><td>D</td><td>B</td></tr>
+<tr><td>* B</td><td>A</td><td>D</td></tr>
+<tr><td>D</td><td>D</td><td>D</td></tr>
+</table></div>
+<p>Watch it die on <code>abba</code>:</p>
+<div id="t2"></div>
+<p>Accepting states: S, A, B (everything except D). Test: ε accepted, <code>abab</code> accepted, <code>aa</code> rejected.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q2(b) · 15 marks</div>
+<div class="exam-q"><p>Show that <code>L = { awa : w ∈ {a,b}* }</code> is regular by constructing a DFA.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Read the language first.</b> w can be empty, so <code>aa</code> ∈ L, but <code>a</code> alone is not (it needs two a's: a first and a last). So L = strings that <b>start with a, end with a, and have length ≥ 2</b>.</p>
+<p><b>Memory:</b> did we start right? And what was the last symbol?</p>
+<div class="tbl"><table>
+<tr><th>State</th><th>Meaning</th></tr>
+<tr><td><code>S</code></td><td>nothing read</td></tr>
+<tr><td><code>P</code></td><td>read exactly one symbol, and it was a (the first a; not accepting yet)</td></tr>
+<tr><td><code>X</code></td><td>started with a, last symbol was b</td></tr>
+<tr><td><code>Y</code></td><td>started with a, length ≥ 2, last symbol was a: <b>accepting</b></td></tr>
+<tr><td><code>D</code></td><td>dead: the first symbol was b</td></tr>
+</table></div>
+<div id="f4"></div>
+<p>Why P is not Y: "a" has its first and last symbol both a, but it is the <b>same</b> a. One a is not "a w a". That is the trap in this question.</p>
+<p>Check yourself: <code>aa, aba, abbba</code> accepted; <code>a, ab, baa</code> rejected. Try your own below.</p>
+<div id="try1"></div>
+</div></details></div>
+
+<h3>Two short theory answers (5 marks each)</h3>
+<div class="exam"><div class="exam-src">TF 2019-20 Q2(a) · 5 marks</div>
+<div class="exam-q"><p>Briefly explain the role of a state in a finite automaton.</p></div>
+<details><summary>What to write</summary><div class="exam-a write"><h4>What to write</h4><p>A finite automaton has no other memory than its current state. A state summarises everything about the input read so far that can still affect the future decision. Two prefixes that lead to the same state are treated identically by every suffix. Having finitely many states is exactly why a DFA can recognise only languages that need bounded memory (it cannot count unboundedly, so <code>aⁿbⁿ</code> is out). Example: in "even number of 1s", two states (even, odd) are enough.</p></div></details></div>
+<div class="exam"><div class="exam-src">TF 2023-24 Q2(c) · 5 marks</div>
+<div class="exam-q"><p>Does the number of accepting states of a DFA affect the number of rows or columns in its transition table? Explain.</p></div>
+<details><summary>What to write</summary><div class="exam-a write"><h4>What to write</h4><p><b>No.</b> Rows = number of states |Q|. Columns = size of the alphabet |Σ|. Which states are accepting is only a <b>mark</b> on some rows (or a separate set F); it adds no row and no column. Different choices of F on the same Q and δ give the same table size and different languages.</p></div></details></div>
+
+<div class="hint"><p><b>Two true statements from CT-1 worth memorising.</b> "In a DFA, if two prefixes lead to the same state, then appending the same suffix to both must give the same accept/reject decision" is <b>true</b>: the future depends only on the current state. "A DFA can recognise strings whose third symbol from the right is 1" is <b>true</b>: it remembers the last three symbols, 2³ = 8 states.</p></div>
+
+<h2>Test it yourself</h2>
+<p>This is the "awa" machine from the exam answer above. Guess first, then test: <code>aba</code>, <code>a</code>, <code>bab</code>, <code>abbba</code>.</p>
+<div id="try2"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Holes in the table.</b> Every state needs every symbol. Add the dead state.</li>
+<li><b>Forgetting ε.</b> If ε ∈ L the start state must accept. "No aa and no bb" accepts ε; "starts with a" does not.</li>
+<li><b>Two conditions, one memory.</b> "Even a's and ends in b" needs a pair, not one counter.</li>
+<li><b>Wrong remainder update.</b> For digits, new remainder = (base × old remainder + digit) mod k, not old + digit.</li>
+<li><b>Merging states that look alike.</b> Two states with the same arrows but different accepting status are different states.</li>
+<li><b>Too many states.</b> A correct DFA with extra states is still correct. A wrong tiny DFA is wrong. Get it correct first.</li>
+</ul></div>
+
+<h2>Practice (mandatory)</h2>
+<p>Easy to hard. Draw on paper first, then reveal.</p>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>DFA = (Q, Σ, δ, q₀, F). States are the only memory; every state has exactly one arrow per symbol.</li>
+<li>Recipe: say what to remember, name states by meaning, fill every cell, accept where the string is currently good, check ε.</li>
+<li>Forbidden pattern → dead state. Counting → remainders. Digits → <code>(base·r + d) mod k</code>. Last k symbols → 2<sup>k</sup> states. Two conditions → pairs.</li>
+<li>Accepting states add no rows or columns to the table.</li>
+<li>Write: legend of states, diagram, table (if asked), two test strings.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+const HAS11 = { start: 'q0', accept: 'q2', t: 'q0 -0-> q0; q0 -1-> q1; q1 -0-> q0; q1 -1-> q2; q2 -0,1-> q2' };
+trace('#t1', HAS11, '01011');
+const EVENS = { start: 'EE', accept: 'EE', t: 'EE -a-> OE; OE -a-> EE; EE -b-> EO; EO -b-> EE; OE -b-> OO; OO -b-> OE; EO -a-> OO; OO -a-> EO', pos: { EE: [0, 0], OE: [1.6, 0], EO: [0, 1.4], OO: [1.6, 1.4] } };
+automaton('#f2', EVENS);
+const NN2 = { start: 'S', accept: 'S,A,B', t: 'S -a-> A; S -b-> B; A -a-> D; A -b-> B; B -a-> A; B -b-> D; D -a,b-> D', pos: { S: [0, 0], A: [1, 0], B: [1, 1.1], D: [2, 0.55] }, down: ['D'] };
+automaton('#f3', NN2);
+trace('#t2', NN2, 'abba');
+const AWA = { start: 'S', accept: 'Y', t: 'S -a-> P; S -b-> D; P -a-> Y; P -b-> X; X -a-> Y; X -b-> X; Y -a-> Y; Y -b-> X; D -a,b-> D', pos: { S: [0, 0.55], P: [1, 0], D: [1, 1.1], X: [2, 1.1], Y: [2, 0] }, down: ['D'] };
+automaton('#f4', AWA);
+tryMachine('#try1', AWA, { examples: ['', 'a', 'aa', 'aba', 'ab', 'baa', 'abbba'] });
+tryMachine('#try2', AWA, { examples: ['aba', 'a', 'bab', 'abbba'] });
+
+practice('#p1', { id: 'c02-1', src: 'CT-1 Q4 · 4 marks', q: 'Draw a DFA over {0,1} where <b>every 1 is immediately preceded by a 0 and immediately followed by a 0</b>. So ε, 0, 00, 010, 00100, 0101010 are in; 1, 01, 10, 0110 are not.',
+  steps: ['What must the machine remember? Whether the last symbol was 1 (then the next must be 0).', 'A 1 is only allowed right after a 0. A string cannot start with 1: nothing precedes it.', 'So you need: start, "last was 0 and fine", "last was 1, need a 0", and dead.'],
+  answer: '<p>States: <code>S</code> start (nothing read), <code>Z</code> last symbol 0 and all good, <code>P</code> last symbol 1, so a 0 must follow, <code>D</code> dead. Accepting: S and Z. P is <b>not</b> accepting: a string cannot end right after a 1 (nothing follows it). A 1 read in S means it is not preceded by 0, so it goes to D.</p>',
+  figs: [{ start: 'S', accept: 'S,Z', t: 'S -0-> Z; S -1-> D; Z -0-> Z; Z -1-> P; P -0-> Z; P -1-> D; D -0,1-> D', pos: { S: [0, 0], Z: [1, 0], P: [2, 0], D: [1, 1.1] }, down: ['D'] }] });
+practice('#p2', { id: 'c02-2', src: 'TF 2021-22 Q1(b) · 10 marks', q: 'Design a DFA with <b>no more than five states</b> over {a,b} accepting strings that <b>begin with a</b> and <b>do not contain aab</b>. Diagram only.',
+  steps: ['Two jobs: the first symbol must be a, and aab must never appear.', 'To catch aab you need to know how many a\'s are at the end: one, or two-or-more.', 'States: start, "ends in exactly one a" (after the first symbol), "ends in two or more a", "ends in b", dead.'],
+  answer: '<p>S start (not accepting: ε does not begin with a). A1 = ends in exactly one trailing a. A2 = ends in two or more a\'s. B = ends in b, safe. D = dead. From A2 a <code>b</code> would complete aab, so it goes to D. Accepting: A1, A2, B. Five states, as allowed. Test: <code>a</code>, <code>ab</code>, <code>abab</code> accepted; <code>aab</code>, <code>abaab</code>, <code>b</code> rejected.</p>',
+  figs: [{ start: 'S', accept: 'A1,A2,B', t: 'S -a-> A1; S -b-> D; A1 -a-> A2; A1 -b-> B; A2 -a-> A2; A2 -b-> D; B -a-> A1; B -b-> B; D -a,b-> D', pos: { S: [0, 0], A1: [1, 0], A2: [2, 0], B: [1, 1.1], D: [3, 1.1] }, down: ['B', 'D'] }] });
+practice('#p3', { id: 'c02-3', src: 'TF 2022-23 Q1(b) · 12 marks', q: 'An automaton over {R, 0, 1, 2} keeps the sum of the numeric symbols modulo 3, <b>resets the sum to 0 on R</b>, and accepts when the sum is 0. Draw the three-state DFA.',
+  steps: ['Memory: the sum mod 3, so three states m0, m1, m2.', 'Digit d moves m_i to m_((i+d) mod 3). R sends every state to m0.', 'Accepting and start: m0 (the sum starts at 0).'],
+  answer: '<p>Three states, start and accepting m0. Digit arrows: m0 on 1 → m1, on 2 → m2, on 0 stays; m1 on 1 → m2, on 2 → m0; m2 on 1 → m0, on 2 → m1; 0 always loops. R goes to m0 from everywhere (a loop on m0). Labels are merged on arrows with the same ends, such as m1 → m0 on "2, R".</p>',
+  figs: [{ start: 'm0', accept: 'm0', t: 'm0 -0,R-> m0; m0 -1-> m1; m0 -2-> m2; m1 -0-> m1; m1 -1-> m2; m1 -2,R-> m0; m2 -0-> m2; m2 -1,R-> m0; m2 -2-> m1', pos: { m0: [1, 0], m1: [0, 1.1], m2: [2, 1.1] }, down: ['m1', 'm2'] }] });
+practice('#p4', { id: 'c02-4', src: 'TF 2022-23 Q3(a) · 15 marks', q: 'Construct a DFA over {0,1} accepting strings in which <b>no run of 0s has even length ≥ 2</b>. (A run is a maximal block of consecutive 0s.)',
+  steps: ['Runs of length 1, 3, 5 are fine; 2, 4, 6 are not. So track the <b>parity of the current run</b>.', 'A run of 0s ends when a 1 arrives (or the string ends). At that moment the run length must not be even.', 'States: outside a run (S), odd run so far (Z1), even run so far (Z2), dead (D). Reading 1 from Z2 kills.'],
+  answer: '<p>S = not inside a run of 0s (start). Z1 = inside a run, odd length so far. Z2 = inside a run, even length so far (length ≥ 2). On 0: S → Z1 → Z2 → Z1 → … On 1: S stays S; Z1 → S (an odd run is fine, it ended); Z2 → D (an even run ended). Accepting: S and Z1. Z2 is <b>not</b> accepting because the string may end inside an even run. Test: <code>00</code> rejected, <code>000</code> accepted, <code>0010</code> rejected, ε accepted.</p>',
+  figs: [{ start: 'S', accept: 'S,Z1', t: 'S -1-> S; S -0-> Z1; Z1 -0-> Z2; Z1 -1-> S; Z2 -0-> Z1; Z2 -1-> D; D -0,1-> D', pos: { S: [0, 0], Z1: [1, 0], Z2: [2, 0], D: [2, 1.1] }, down: ['D'] }] });
+practice('#p5', { id: 'c02-5', src: 'TF 2019-20 Q2(c) · 15 marks', q: 'Draw a DFA accepting <b>base-3 numbers</b> (digits 0, 1, 2) that are <b>not divisible by 4</b>.',
+  steps: ['Remember the value mod 4: four states r0 to r3.', 'Reading a digit d in base 3 turns value v into 3v + d. So δ(r, d) = (3r + d) mod 4.', 'Accept every state except r0. What about ε? Decide and say so.'],
+  answer: '<p>δ(r, d) = (3r + d) mod 4. Start r0, accepting r1, r2, r3.</p><div class="tbl"><table class="mat"><tr><th></th><th>0</th><th>1</th><th>2</th></tr><tr><td>→ r0</td><td>r0</td><td>r1</td><td>r2</td></tr><tr><td>* r1</td><td>r3</td><td>r0</td><td>r1</td></tr><tr><td>* r2</td><td>r2</td><td>r3</td><td>r0</td></tr><tr><td>* r3</td><td>r1</td><td>r2</td><td>r3</td></tr></table></div><p>Check: "2" = 2 → r2 accepted. "11" = 4 → r1 then r0, rejected. State ε as value 0, so rejected (say that assumption in the answer).</p>' });
+practice('#p6', { id: 'c02-6', src: 'TF 2024-25 Q10(b) · 12 marks', q: 'Draw a DFA for <code>{ w ∈ {0,1}* : |w| ≥ 3 and the third symbol from the right is 0 }</code>. Why does it need at least 8 states?',
+  steps: ['A DFA must remember the last three symbols exactly: the third from the right is about to become the second, then the first, then forgotten.', 'So a state is a 3-bit string xyz = the last three symbols. Reading c moves xyz to yzc.', 'To get |w| ≥ 3 for free, start as if three 1s came before: start 111. Accept when x = 0.'],
+  answer: '<p>State = last three symbols <code>xyz</code>; on symbol c go to <code>yzc</code>; start <code>111</code>; accept when <code>x = 0</code>: 000, 001, 010, 011. The padding of 1s means a string shorter than 3 can never show a 0 in the third place, so the length condition holds automatically.</p><div class="tbl"><table class="mat"><tr><th></th><th>0</th><th>1</th></tr><tr><td>* 000</td><td>000</td><td>001</td></tr><tr><td>* 001</td><td>010</td><td>011</td></tr><tr><td>* 010</td><td>100</td><td>101</td></tr><tr><td>* 011</td><td>110</td><td>111</td></tr><tr><td>100</td><td>000</td><td>001</td></tr><tr><td>101</td><td>010</td><td>011</td></tr><tr><td>110</td><td>100</td><td>101</td></tr><tr><td>→ 111</td><td>110</td><td>111</td></tr></table></div><p><b>Why 8:</b> any two different 3-bit memories can be told apart by some suffix (the differing bit eventually sits in third place), so no two can share a state. The NFA for the same language needs only 4 states (next chapter).</p>' });
+</script>
+</body>
+</html>

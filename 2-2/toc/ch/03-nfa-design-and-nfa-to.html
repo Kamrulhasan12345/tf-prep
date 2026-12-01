@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFA design and NFA to DFA · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part I · Regular languages</div>
+<h1>NFA design and NFA to DFA</h1>
+<p class="lede">A detective who clones himself at every fork. If any clone finds the goal, the case is solved. Easy to design with, and in the end no more powerful than a DFA.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li>An <b>NFA</b> may have <b>several</b> arrows (or none) for the same symbol, and <b>ε-arrows</b> that move without reading.</li>
+<li>It <b>accepts</b> if <b>some</b> branch ends in an accepting state after reading <b>all</b> the input. Dead branches just vanish.</li>
+<li><b>Design by guessing:</b> loop while waiting, guess the moment, then verify the rest. Union = two branches from the start.</li>
+<li><b>NFA → DFA (subset construction):</b> each DFA state is a <b>set</b> of NFA states. A DFA built from n NFA states has at most <b>2<sup>n</sup></b> states.</li>
+<li>NFAs and DFAs recognise exactly the same languages: the regular ones.</li>
+</ol></div>
+
+<h2>1. A story: the detective who clones</h2>
+<p>A detective arrives at a fork. Instead of choosing, she <b>splits into two copies</b>, one down each road. At the next fork, each copy splits again. A copy that hits a dead end simply disappears. If <b>any</b> copy reaches the goal exactly when the clues run out, the case is solved.</p>
+<p>That is an NFA. The machine is not really "guessing"; think of all the copies running at the same time. At every moment we can write down <b>the set of places where copies currently stand</b>. That set is the one idea you need for tracing, for design checks and for the subset construction.</p>
+
+<h2>2. Six tiny ideas</h2>
+<h3>Idea 1: more than one arrow, or none</h3>
+<p>In a DFA every state has exactly one arrow per symbol. In an NFA a state may have <b>two</b> arrows for the same symbol, or <b>none</b>. No arrow for a symbol means that copy dies. No need for a dead state.</p>
+
+<h3>Idea 2: accept if some copy accepts</h3>
+<p>Run the whole input. Accept when <b>at least one</b> live copy sits in an accepting state <b>after the last symbol</b>. A copy that visited an accepting state earlier and then died does <b>not</b> count (CT-1 asks exactly this).</p>
+
+<h3>Idea 3: ε-arrows are free moves</h3>
+<p>An arrow labelled <code>ε</code> is a move that reads <b>nothing</b>. Whenever a copy stands in a state, it is also standing in every state reachable by ε-arrows alone. That bigger set is the <b>ε-closure</b> of the state, written <code>E(q)</code>. At the start the copies stand in <code>E(q₀)</code>.</p>
+<p>Watch it on a real machine from CT-1 Q2. The start state q0 has only ε-arrows, so from step 0 we are already in {q0, p, r}. Press Play (string <code>ab</code>).</p>
+<div id="t1"></div>
+
+<h3>Idea 4: the formal change is one line</h3>
+<p>For a DFA, <code>δ(q, a)</code> is <b>one</b> state. For an NFA, <code>δ(q, a)</code> is a <b>set of states</b> (possibly empty), and the input may also be <code>ε</code>: <code>δ : Q × (Σ ∪ {ε}) → P(Q)</code>. <code>P(Q)</code> is "the set of all subsets of Q". Everything else, (Q, Σ, q₀, F), is as before.</p>
+
+<h3>Idea 5: design by guess-and-verify</h3>
+<div class="recipe"><h4>Recipe · NFA design</h4><ol>
+<li><b>Wait.</b> A start state that loops on every symbol: "I have not decided yet".</li>
+<li><b>Guess the moment.</b> One arrow leaves the waiting state exactly when the interesting part starts ("this 1 is the second-from-last").</li>
+<li><b>Verify.</b> A short chain of states checks the rest. If the chain fails, that copy dies.</li>
+<li><b>Accept at the end of the chain.</b> If "anything may follow" put a loop on every symbol in the final state. For "ends with" put <b>no</b> loop.</li>
+<li><b>Or</b>: give the start state ε-arrows into two separate machines. <b>Then</b> (concatenation): ε-arrow from the first machine's accepting states to the start of the second, and the first machine's states stop accepting. <b>Star</b>: ε back to the start, and make the start accepting.</li>
+<li>Test: pick one string that should be accepted and find <b>one</b> accepting path; pick one that should be rejected and check <b>every</b> path dies or ends outside F.</li>
+</ol></div>
+<p>Example, "second symbol from the right is 1" over {0,1}. Wait with a loop; guess the 1; read one more symbol; stop. Three states.</p>
+<div id="f1"></div>
+<p>The same language needs 4 DFA states (remember the last two symbols). In general "k-th from the right is 1" takes <b>k+1</b> NFA states but <b>2<sup>k</sup></b> DFA states. That is why NFAs are the tool for design.</p>
+
+<h3>Idea 6: NFAs are no stronger than DFAs</h3>
+<p>Every NFA can be turned into a DFA recognising the same language. The next section shows how. So DFA = NFA = regular languages. Why is that "surprising and useful"? <b>Surprising</b>: guessing and cloning looks far more powerful. <b>Useful</b>: you design in the easy model (NFA), and the proofs (union, concatenation, star) are far easier on NFAs, yet you can always fall back to a DFA when you need one (for complement, for example).</p>
+
+<h2>3. NFA to DFA: the subset construction</h2>
+<p>Idea: the DFA does not know which copy is the right one, so it <b>remembers the whole set</b> of places where copies stand. One set = one DFA state.</p>
+<div class="recipe"><h4>Recipe · subset construction</h4><ol>
+<li><b>Start state of the DFA</b> = <code>E(q₀)</code>, the ε-closure of the NFA start. (No ε-arrows: just <code>{q₀}</code>.)</li>
+<li>For a DFA state S and a symbol a: <b>move</b>: collect every state reachable from any state of S by <b>one</b> a-arrow. Then take the <b>ε-closure</b> of that collection. The result is the next DFA state.</li>
+<li>If that set is new, add a row. The empty set is a legal DFA state: the <b>dead state</b> (it loops on everything).</li>
+<li>Repeat for every new row and every symbol. Stop when no new sets appear.</li>
+<li><b>Accepting</b> DFA states = sets containing at least one accepting NFA state.</li>
+<li>Draw only the sets you actually reached (often far fewer than 2<sup>n</sup>).</li>
+</ol></div>
+<p>Do it with the real machine from TF 2021-22 Q3(c). The question gave only this table, so (as in Sipser Exercise 1.16(b)) the start state is q1 and the accepting state is q2. Say that assumption in your answer.</p>
+<div class="tbl"><table class="mat">
+<tr><th></th><th>a</th><th>b</th><th>ε</th></tr>
+<tr><td>→ q1</td><td>{q3}</td><td>∅</td><td>{q2}</td></tr>
+<tr><td>* q2</td><td>{q1}</td><td>∅</td><td>∅</td></tr>
+<tr><td>q3</td><td>{q2}</td><td>{q2, q3}</td><td>∅</td></tr>
+</table></div>
+<p>Step through it. Each step fills one cell of the DFA table. The last step shows the DFA.</p>
+<div id="sub1"></div>
+
+<h2>Exam mode</h2>
+<p>Two to three NFA parts appear in <b>every</b> paper: design from words (10 to 20 marks), conversion NFA → DFA (9 to 10), and short theory. Diagram-only questions say "a state diagram suffices", so do not waste time on tables.</p>
+<div class="write"><h4>What to write · NFA design</h4><ol>
+<li>One line: how the machine works ("loops until it guesses …, then checks …").</li>
+<li>Diagram, start arrow, double circles, ε written as ε.</li>
+<li>One accepted string with its accepting path; one rejected string where every branch dies.</li>
+</ol></div>
+<div class="write"><h4>What to write · NFA → DFA</h4><ol>
+<li>The ε-closures you need, written out: <code>E(q1) = {q1, q2}</code> and so on.</li>
+<li>The table: DFA state, its NFA set, one column per symbol.</li>
+<li>Name the sets (A, B, C …), mark start (→) and accepting (*). The empty set is a state too.</li>
+<li>The DFA diagram. If the question says "only the diagram is required", skip the table but still work it on rough paper.</li>
+</ol></div>
+
+<div class="exam"><div class="exam-src">TF 2021-22 Q3(b) · 10 marks</div>
+<div class="exam-q"><p>Draw an NFA accepting binary strings containing <b>at least two 0s</b> or <b>exactly two 1s</b>. A state diagram suffices.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>"Or" means two machines side by side, joined at the start by ε-arrows.</p>
+<ul>
+<li><b>Upper branch</b> counts 0s up to two, then accepts everything: a0 → a1 → a2, loops on 1 while counting, a2 loops on 0,1.</li>
+<li><b>Lower branch</b> counts 1s: b0 → b1 → b2, loops on 0. b2 has <b>no arrow on 1</b>, so a third 1 kills that copy. That is how "exactly two" is enforced.</li>
+</ul>
+<div id="f2"></div>
+<p>Test below: <code>1001</code> (two 0s, accepted by the upper branch), <code>0110</code> (two 1s and two 0s), <code>111</code> (three 1s, no 0s: rejected).</p>
+<div id="try1"></div>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">CT-1 Q3 · 4 marks</div>
+<div class="exam-q"><p>Draw an NFA over {0,1} recognising <code>L = { x10y : |x| mod 2 = |y| mod 2 }</code>.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Simplify first.</b> |x| and |y| have the same parity, so |x| + |y| is even, so the whole string (length |x| + 2 + |y|) has <b>even length</b>. So L = even-length strings that contain <code>10</code> somewhere.</p>
+<p><b>Machine:</b> E and O track the parity of the prefix x and loop on both symbols. A 1 may be the start of the "10" (guess): go to GE or GO. A 0 completes it. After the "10" only the <b>total parity</b> matters: TE (total even, accepting) and TO (total odd) toggle on every symbol.</p>
+<div id="f3"></div>
+<div id="try2"></div>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q3(a) · 15 marks</div>
+<div class="exam-q"><p>Find a three-state NFA for <code>L = { aⁿ : n ≥ 1 } ∪ { bᵐaᵏ : m, k ≥ 0 }</code>. Give only the diagram. Can an NFA with fewer than three states do it?</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Simplify first.</b> Every aⁿ with n ≥ 1 is also bᵐaᵏ with m = 0, so the union is just <code>b*a*</code>. Strings: any number of b's, then any number of a's.</p>
+<div id="f4"></div>
+<p>Two states are enough: q0 loops on b and accepts ε; on a it moves to q1; q1 loops on a. Both accept. So yes, fewer than three states is possible (and this one is even a DFA, apart from the missing dead state: a b after an a simply dies). If the paper insists on exactly three states, add any extra state, but state clearly that two suffice.</p>
+</div></details></div>
+
+<h3>Counting DFA states (short theory)</h3>
+<div class="exam"><div class="exam-src">TF 2019-20 Q4(a) · 5 marks</div>
+<div class="exam-q"><p>When a five-state NFA is converted to a DFA, what are the minimum and maximum possible numbers of DFA states? Justify.</p></div>
+<details><summary>What to write</summary><div class="exam-a write"><h4>What to write</h4><p><b>Maximum 2⁵ = 32</b>: each DFA state is a subset of the 5 NFA states, and the construction can reach all of them (counting the empty set). <b>Minimum 1</b>: for example an NFA whose start state accepts and loops on every symbol, accepting Σ*; its subset construction has the single state {q0} that maps to itself.</p></div></details></div>
+
+<h2>Test it yourself</h2>
+<p>The "at least two 0s or exactly two 1s" NFA again. Predict, then test: <code>0101</code>, <code>0111</code>, <code>1111</code>, <code>0</code>.</p>
+<div id="try3"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Forgetting the ε-closure in the move.</b> After a symbol, follow ε-arrows again.</li>
+<li><b>Closure of the start.</b> The DFA start is E(q₀), not {q₀}, if q₀ has ε-arrows.</li>
+<li><b>Accepting too early.</b> A copy must be in F <b>after the last symbol</b>. Loops on the final state turn "ends with" into "contains".</li>
+<li><b>Concatenation.</b> After joining machines with ε, the first machine's old accepting states stop being accepting.</li>
+<li><b>Forgetting ∅.</b> If some set moves to nothing on a symbol, you need the dead state ∅ in the DFA.</li>
+<li><b>Simplify the language before designing.</b> The 23-24 question above is b*a*.</li>
+<li><b>Exactly two 1s.</b> Leave out the arrow on the third 1; do not add a loop there.</li>
+</ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>NFA = zero, one or many arrows per symbol, plus ε-arrows. Accept if some branch ends in F after all the input.</li>
+<li>Design: wait (loop) → guess → verify → accept. Union: ε to two machines. Concatenation: ε from F of first to start of second.</li>
+<li>Subset construction: start E(q₀); next set = ε-closure of move; ∅ is the dead state; accepting = contains an NFA accepting state; at most 2<sup>n</sup> states.</li>
+<li>k-th symbol from the right: k+1 NFA states, 2<sup>k</sup> DFA states.</li>
+<li>Five-state NFA → DFA has between 1 and 32 states. DFA = NFA = regular languages.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+const CT1 = { states: 'q0,p,r,t,u,f', start: 'q0', accept: 'f', t: 'q0 -ε-> p; q0 -ε-> r; p -a-> p; p -b-> t; r -a-> t; r -b-> r; t -b-> f; t -ε-> u; u -a-> f', pos: { q0: [0, 0.55], p: [1, 0], r: [1, 1.1], t: [2, 0.55], u: [3, 1.1], f: [3, 0] }, down: ['r'] };
+trace('#t1', CT1, 'ab');
+const SEC = { start: 'q0', accept: 'q2', t: 'q0 -0,1-> q0; q0 -1-> q1; q1 -0,1-> q2' };
+automaton('#f1', SEC);
+const Q3C = { states: 'q1,q2,q3', start: 'q1', accept: 'q2', t: 'q1 -a-> q3; q1 -ε-> q2; q2 -a-> q1; q3 -a-> q2; q3 -b-> q2; q3 -b-> q3' };
+subset('#sub1', Q3C);
+const TWO = { states: 's,a0,a1,a2,b0,b1,b2', start: 's', accept: 'a2,b2', t: 's -ε-> a0; s -ε-> b0; a0 -1-> a0; a0 -0-> a1; a1 -1-> a1; a1 -0-> a2; a2 -0,1-> a2; b0 -0-> b0; b0 -1-> b1; b1 -0-> b1; b1 -1-> b2; b2 -0-> b2', pos: { s: [0, 0.55], a0: [1, 0], a1: [2, 0], a2: [3, 0], b0: [1, 1.1], b1: [2, 1.1], b2: [3, 1.1] }, down: ['b0', 'b1', 'b2'] };
+automaton('#f2', TWO);
+tryMachine('#try1', TWO, { examples: ['1001', '0110', '111', '0', ''] });
+tryMachine('#try3', TWO, { examples: ['0101', '0111', '1111', '0'] });
+const PAR = { states: 'E,O,GE,GO,TE,TO', start: 'E', accept: 'TE', t: 'E -0,1-> O; O -0,1-> E; E -1-> GE; O -1-> GO; GE -0-> TE; GO -0-> TO; TE -0,1-> TO; TO -0,1-> TE', pos: { E: [0, 0], O: [0, 1.1], GE: [1, 0], GO: [1, 1.1], TE: [2, 0], TO: [2, 1.1] } };
+automaton('#f3', PAR);
+tryMachine('#try2', PAR, { examples: ['10', '1100', '010', '0110', '01'] });
+automaton('#f4', { start: 'q0', accept: 'q0,q1', t: 'q0 -b-> q0; q0 -a-> q1; q1 -a-> q1' });
+
+practice('#p1', { id: 'c03-1', src: 'TF 2019-20 Q4(a) · 5 marks', q: 'A five-state NFA is converted to a DFA by the subset construction. What are the smallest and largest numbers of DFA states possible?',
+  steps: ['A DFA state is a subset of the NFA states. How many subsets does a 5-element set have?', 'Can the answer ever be just one state?'],
+  answer: '<p>Largest 2⁵ = 32 (including ∅). Smallest 1: an NFA whose start state accepts and loops on every symbol gives the single DFA state {q0} looping to itself.</p>' });
+practice('#p2', { id: 'c03-2', src: 'CT-1 Q2 · 4 marks', q: 'For the ε-NFA from the chapter (the CT-1 machine: q0 → ε → p, r; p loops a, p →b→ t; r →a→ t, r loops b; t →b→ f, t →ε→ u; u →a→ f; accepting f), decide whether <code>ab</code>, <code>aba</code>, <code>bba</code>, <code>baa</code> are accepted. Give an accepting path for each accepted string.',
+  steps: ['Start in E(q0) = {q0, p, r}. Track the set after each symbol, taking the ε-closure each time (t brings u).', 'ab: look for a path that uses r on a, then t on b.', 'aba and baa: you must end by u on a to f, so reach t, take ε to u, then read the last a.'],
+  answer: '<ul><li><code>ab</code> accepted: q0 –ε→ r –a→ t –b→ f.</li><li><code>aba</code> accepted: q0 –ε→ p –a→ p –b→ t –ε→ u –a→ f.</li><li><code>baa</code> accepted: q0 –ε→ r –b→ r –a→ t –ε→ u –a→ f.</li><li><code>bba</code> <b>rejected</b>: after bb the copies are in {r, f}, after the a only {t, u} remain (f has no arrow), and neither is accepting.</li></ul><p>Check each with the trace box: paste the string into the box below.</p><div id="p2try"></div>' });
+practice('#p3', { id: 'c03-3', src: 'TF 2009-10 Q1 · 10 marks and TF 2021-22 Q2(a) · 4 marks', q: 'Explain: "Nondeterminism is an inessential feature of finite automata." Why is the DFA = NFA equivalence both surprising and useful?',
+  steps: ['Inessential means: it adds convenience, but no extra power.', 'Say how you prove it: what is a DFA state in the construction?', 'Give one thing it costs (size) and one reason to use NFAs anyway (design, closure proofs).'],
+  answer: '<p><b>Claim:</b> a language is recognised by some NFA exactly when it is recognised by some DFA. <b>Why:</b> (1) every DFA is already an NFA; (2) given an NFA with n states, build a DFA whose states are <b>subsets</b> of the NFA states (start E(q₀), next = ε-closure of the move, accepting if the set contains an accepting NFA state). It tracks the set of all possible copies, so it accepts the same strings. It has at most 2ⁿ states.</p><p><b>Surprising:</b> guessing and cloning looks stronger. <b>Useful:</b> NFAs are far easier to design (the k-th-from-right language has k+1 NFA states but needs 2ᵏ DFA states) and make closure proofs short; the DFA is still available when you need complement. <b>Cost:</b> the DFA can be exponentially bigger, so nondeterminism is inessential for power but not for size.</p>' });
+practice('#p4', { id: 'c03-4', src: 'Drill, links to chapter 2', q: 'Draw an NFA for "the <b>third</b> symbol from the right is 1" over {0,1}. How many states does your NFA have? How many does the minimum DFA need (see chapter 2)?',
+  steps: ['Wait with a loop on 0,1. Guess the 1.', 'After the 1 read exactly two more symbols, then stop (no loop on the last state).'],
+  figs: [{ start: 'q0', accept: 'q3', t: 'q0 -0,1-> q0; q0 -1-> q1; q1 -0,1-> q2; q2 -0,1-> q3' }],
+  answer: '<p>Four NFA states: q0 waits, q1 is the guessed 1, q2 one symbol later, q3 two symbols later (accepting, no outgoing arrows, so a string that goes on after the guess dies). The minimum DFA needs 2³ = 8 states: the same language, remember the last three symbols (chapter 2, last practice card). General rule: k-th from the right, k+1 vs 2ᵏ.</p>' });
+practice('#p5', { id: 'c03-5', src: 'TF 2022-23 Q4(b) · 15 marks', q: 'Draw an NFA for binary strings that <b>begin and end with different symbols</b> and have <b>odd length</b>. A state diagram suffices.',
+  steps: ['Two cases: starts 0, ends 1; or starts 1, ends 0. Make one branch for each.', 'Odd length: after the first symbol (length 1, odd) the length alternates odd, even, odd, … so two states A (odd so far) and B (even so far) that toggle on any symbol.', 'The last symbol must make the length odd, so it must be read <b>from B</b>: B on 1 (branch started 0) goes to the accepting state F.'],
+  figs: [{ states: 's,A,B,A2,B2,F', start: 's', accept: 'F', t: 's -0-> A; s -1-> A2; A -0,1-> B; B -0,1-> A; B -1-> F; A2 -0,1-> B2; B2 -0,1-> A2; B2 -0-> F', pos: { s: [0, 0.55], A: [1, 0], B: [2, 0], A2: [1, 1.1], B2: [2, 1.1], F: [3, 0.55] } }],
+  answer: '<p>Upper branch: starts with 0, ends with 1. Lower branch: starts with 1, ends with 0. A and A2 mean "odd length so far", B and B2 "even length so far". F is reached by the last symbol, read from B (on 1) or B2 (on 0), so the total length is odd. A string of length 1 never reaches F, which is right: its first and last symbol are the same.</p><p>Test: <code>011</code> accepted (0…1, length 3); <code>0001</code> rejected (even length); <code>010</code> rejected (same ends).</p>' });
+practice('#p6', { id: 'c03-6', src: 'TF 2017-18 Q3(a) · 18 marks', q: 'Design an NFA for binary strings containing <b>two 0s with a non-zero multiple of 4 characters between them</b> (other 0s may occur anywhere).',
+  steps: ['Guess which 0 is the first of the pair: a start state that loops on 0,1, then reads a 0.', 'After that 0, count the characters between: a cycle of four states b1 → b2 → b3 → b4 → b1 on any symbol.', 'Being in b4 means "4, 8, 12, … characters so far (at least 4)". The next symbol 0 can be the second 0: go to an accepting state that loops on everything.'],
+  figs: [{ states: 's,a,b1,b2,b3,b4,f', start: 's', accept: 'f', t: 's -0,1-> s; s -0-> a; a -0,1-> b1; b1 -0,1-> b2; b2 -0,1-> b3; b3 -0,1-> b4; b4 -0,1-> b1; b4 -0-> f; f -0,1-> f', pos: { s: [0, 0], a: [1, 0], b1: [2, 0], b2: [3, 0], b3: [3, 1.1], b4: [2, 1.1], f: [1, 1.1] }, down: ['f'] }],
+  answer: '<p>s waits (loops on 0,1). The guessed 0 moves to a. The states b1 to b4 count the characters in between: b1 = 1 so far, b2 = 2, b3 = 3, b4 = 4 (or 8, 12, …, because b4 goes back to b1). From b4, reading a 0 can be the second zero of the pair, so go to f. f accepts and loops. Zero characters in between is not allowed, which is why a goes to b1 and not to f. Test: <code>0 1111 0</code> accepted, <code>00</code> rejected (zero between), <code>0 111 0</code> rejected (three between).</p>' });
+tryMachine('#p2try', CT1, { examples: ['ab', 'aba', 'bba', 'baa'] });
+</script>
+</body>
+</html>
