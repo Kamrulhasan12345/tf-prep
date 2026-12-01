@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closure properties and their proofs · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part I · Regular languages</div>
+<h1>Closure properties and their proofs</h1>
+<p class="lede">A language factory: feed in regular languages, combine them, and the product is still regular. Every proof is the same move: build the machine.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li><b>Closed under an operation</b> = regular languages in, regular language out.</li>
+<li>Regular languages are closed under <b>union, concatenation, star</b> (build an <b>NFA</b>), and under <b>complement, intersection, difference</b> (build a <b>DFA</b>), and under <b>reversal</b>.</li>
+<li><b>Proof recipe:</b> (1) take machines for the inputs, (2) build the new machine, (3) say why it accepts exactly the right strings.</li>
+<li><b>Complement</b> = swap accepting and non-accepting states, but <b>only on a complete DFA</b>. It fails on NFAs.</li>
+<li><b>Star</b> needs a <b>new, accepting start state</b>. Reusing the old start is the classic bug.</li>
+<li>Not closed: arbitrary <b>subsets</b>, infinite unions. A regular language can have non-regular subsets.</li>
+</ol></div>
+
+<h2>1. A story: the language factory</h2>
+<p>A factory has a conveyor belt of finished machines. A worker takes two machines from the belt, wires them together, and puts a new machine on the belt. The question is always the same: <b>is the new product still a finite machine?</b> If every wiring we try gives a finite machine, the class of regular languages is <b>closed</b> under that wiring.</p>
+<p>Why do we care?</p>
+<ul>
+<li>It builds big machines from small ones (the Thompson construction of chapter 4 is exactly union, concatenation and star).</li>
+<li>It proves languages are <b>not</b> regular (chapter 6): if a regular language ∩ regular gives something known to be non-regular, the first language was not regular.</li>
+<li>Every paper asks for at least one closure proof or a "find the bug in this proof".</li>
+</ul>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: what "closed" means</h3>
+<p>An operation (union, say) takes languages to a language. The regular languages are <b>closed under union</b> if <code>L1 ∪ L2</code> is regular whenever L1 and L2 are regular. To prove it you must <b>show a machine</b> for <code>L1 ∪ L2</code>.</p>
+
+<h3>Idea 2: every proof has the same three lines</h3>
+<div class="recipe"><h4>Recipe · closure proof</h4><ol>
+<li><b>Start:</b> "Let N1 = (Q1, Σ, δ1, q1, F1) recognise L1 and N2 = (Q2, Σ, δ2, q2, F2) recognise L2. (NFAs exist because the languages are regular.)" Rename states so Q1 and Q2 are disjoint.</li>
+<li><b>Build:</b> give the new machine as a 5-tuple <b>and</b> a one-line picture: Q, start, F, and δ for every case.</li>
+<li><b>Why it works:</b> two short sentences. "If w is in the target language, here is an accepting run. If the new machine accepts w, here is why w is in the target language."</li>
+</ol></div>
+
+<div class="tbl"><table class="mat">
+<tr><th>Operation</th><th>Use</th><th>Trick</th></tr>
+<tr><td>Union <code>L1 ∪ L2</code></td><td>NFA</td><td>new start with ε to both starts</td></tr>
+<tr><td>Concatenation <code>L1 L2</code></td><td>NFA</td><td>ε from every accepting state of N1 to start of N2</td></tr>
+<tr><td>Star <code>L*</code></td><td>NFA</td><td>new accepting start; ε from accepting states back to old start</td></tr>
+<tr><td>Complement</td><td>complete DFA</td><td>swap accepting / non-accepting</td></tr>
+<tr><td>Intersection, difference</td><td>two DFAs</td><td>product machine: run both in parallel</td></tr>
+<tr><td>Reversal <code>L<sup>R</sup></code></td><td>NFA</td><td>flip every arrow; swap start and accept</td></tr>
+</table></div>
+
+<h3>Idea 3: union, by a fork at the start</h3>
+<p>Two machines on a belt. Add a <b>new start</b> with two ε-arrows, one into each machine. Whichever machine accepts, we accept. Here N1 accepts <code>(ab)*a</code> and N2 accepts strings with an even number of a's.</p>
+<div id="fu"></div>
+<div class="def"><dl><dt>Formal: union</dt><dd>
+<code>Q = {q0} ∪ Q1 ∪ Q2</code>, start <code>q0</code>, <code>F = F1 ∪ F2</code>.<br>
+<code>δ(q, a) = δ1(q, a)</code> if q ∈ Q1; <code>δ2(q, a)</code> if q ∈ Q2;<br>
+<code>δ(q0, ε) = {q1, q2}</code> and <code>δ(q0, a) = ∅</code> for a ≠ ε.
+</dd></dl></div>
+<p><b>Why:</b> w is accepted iff some run from q0 ends in F. The first move must be an ε into q1 or q2, after which the run stays inside N1 or N2 and ends in F1 or F2. So w ∈ L1 or w ∈ L2.</p>
+
+<h3>Idea 4: concatenation, by handing over</h3>
+<p>Run N1. The moment it could accept, we may <b>hand the rest of the input to N2</b> with an ε-arrow. N1's old accepting states stop accepting (otherwise we would accept after only the first half).</p>
+<div id="fc"></div>
+<div class="def"><dl><dt>Formal: concatenation</dt><dd>
+<code>Q = Q1 ∪ Q2</code>, start <code>q1</code>, <code>F = F2</code>.<br>
+<code>δ(q, a) = δ1(q, a)</code> if q ∈ Q1 and q ∉ F1;<br>
+<code>δ(q, a) = δ1(q, a)</code> if q ∈ F1 and a ≠ ε;<br>
+<code>δ(q, ε) = δ1(q, ε) ∪ {q2}</code> if q ∈ F1;<br>
+<code>δ(q, a) = δ2(q, a)</code> if q ∈ Q2.
+</dd></dl></div>
+<p><b>Why:</b> a run of N reading w must cross from Q1 to Q2 by one of the new ε-arrows. Before it, the run is an accepting run of N1 on a prefix x; after it, an accepting run of N2 on the rest y. So w = xy with x ∈ L1, y ∈ L2. The converse is the same story backwards.</p>
+
+<h3>Idea 5: star, by a new door that is already open</h3>
+<p>A string in <code>L*</code> is zero or more strings of L in a row. We need: <b>(a)</b> the empty string accepted, <b>(b)</b> after each accepted chunk, the ability to start another chunk. So: a <b>new start that accepts</b> (that is (a)), an ε-arrow from it to the old start, and ε-arrows from every old accepting state back to the old start (that is (b)).</p>
+<div id="fs"></div>
+<div class="def"><dl><dt>Formal: star</dt><dd>
+<code>Q = {q0} ∪ Q1</code>, start <code>q0</code>, <code>F = {q0} ∪ F1</code>.<br>
+<code>δ(q, a) = δ1(q, a)</code> if q ∈ Q1 and q ∉ F1;<br>
+<code>δ(q, a) = δ1(q, a)</code> if q ∈ F1 and a ≠ ε;<br>
+<code>δ(q, ε) = δ1(q, ε) ∪ {q1}</code> if q ∈ F1;<br>
+<code>δ(q0, ε) = {q1}</code>; <code>δ(q0, a) = ∅</code> for a ≠ ε.
+</dd></dl></div>
+<p><b>Why a new start?</b> See the bug hunt below.</p>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q3(b) · 13 marks (and TF 2016-17 Q4(a) · 10 marks)</div>
+<div class="exam-q"><p>In the proof that regular languages are closed under star, someone proposes: <b>mark the old start state as accepting, add no new start state</b>, and leave the rest. Find the bug.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>The bug:</b> if some arrow of N1 <b>enters the old start state</b>, a string can now loop through the start and be accepted there, even though it is not a concatenation of strings of L.</p>
+<p><b>Counterexample.</b> Let N1 have two states: <code>p -a-> q</code>, <code>q -b-> p</code>, start p, accept q. It accepts <code>(ab)*a</code>: a, aba, ababa… Now mark p accepting (the proposal). The machine accepts <code>ab</code> (p → q → p, ends in p). But <code>ab</code> is <b>not</b> in <code>L*</code>: L* is built from the strings a, aba, ababa…, and <code>ab</code> cannot be cut into such pieces.</p>
+<div class="mats"><div><div class="figlabel">buggy: old start made accepting</div><div id="fb1"></div></div><div><div class="figlabel">correct: new accepting start</div><div id="fb2"></div></div></div>
+<p>Test <code>ab</code> on both machines:</p>
+<div id="try1"></div>
+<div id="try2"></div>
+<p><b>Fix:</b> a brand-new start state that accepts ε and has only an ε-arrow out. Nothing ever enters it, so ε is the only extra string accepted. (The ε-arrows from accepting states back to the old start are what let the machine restart.)</p>
+</div></details></div>
+
+<h3>Idea 6: complement, by swapping the verdicts</h3>
+<p>A DFA gives exactly one verdict for every string. Swap what "accept" means and you flip every verdict.</p>
+<div class="mats"><div><div class="figlabel">even number of a's</div><div id="fc1"></div></div><div><div class="figlabel">odd number of a's (swap)</div><div id="fc2"></div></div></div>
+<div class="def"><dl><dt>Formal: complement</dt><dd>D = (Q, Σ, δ, q0, F) becomes D′ = (Q, Σ, δ, q0, <b>Q ∖ F</b>).</dd></dl></div>
+<p>This works <b>only</b> because of two properties of a DFA. Each one is a trap when it is missing.</p>
+<div class="trap"><h4>Where swapping fails</h4><ul>
+<li><b>A missing arrow.</b> "Starts with a", drawn with no dead state: s -a-> x, x loops on a, b. Strings starting with b <b>die</b> in s. After the swap s accepts, but a string like <code>b</code> still dies instead of being accepted. The complement needs a dead state, so the DFA must be <b>complete</b> first (TF 2017-18 Q2(a): "when would it fail?").</li>
+<li><b>Nondeterminism.</b> With an NFA, one string can have several runs. Take <code>q0 -a-> q1</code>, <code>q0 -a-> q2</code> and only q1 accepting (the language is {a}). Swap: q0 and q2 accept. The string <code>a</code> is still accepted (through q2). But the complement of {a} must <b>reject</b> a. (TF 2022-23 Q3(b), 2021-22 Q1(c), 2015-16 Q3(b).) To complement an NFA: convert to a DFA by the subset construction first.</li>
+</ul></div>
+<div class="mats"><div><div class="figlabel">NFA for {a}</div><div id="fn1"></div></div><div><div class="figlabel">after the swap</div><div id="fn2"></div></div></div>
+<div id="try3"></div>
+
+<h3>Idea 7: intersection and difference, by running two machines at once</h3>
+<p>One DFA cannot be in two places. But a <b>pair</b> of states can. The product machine keeps (state in D1, state in D2) and moves both on every symbol. Here D1 = even number of a's, D2 = ends in b. The grid is the pair: column = D1's state, row = D2's state.</p>
+<div class="mats"><div><div class="figlabel">D1: even a's</div><div id="fd1"></div></div><div><div class="figlabel">D2: ends in b</div><div id="fd2"></div></div></div>
+<p>The product (intersection). Accepting state is <code>EY</code>: even a's and ends in b.</p>
+<div id="try4"></div>
+<div class="def"><dl><dt>Formal: product</dt><dd>
+<code>Q = Q1 × Q2</code>, start <code>(q1, q2)</code>, <code>δ((r1, r2), a) = (δ1(r1, a), δ2(r2, a))</code>.<br>
+Accepting states choose the operation:<br>
+<b>union</b>: <code>(r1, r2)</code> with r1 ∈ F1 <b>or</b> r2 ∈ F2.<br>
+<b>intersection</b>: r1 ∈ F1 <b>and</b> r2 ∈ F2.<br>
+<b>difference</b> <code>L1 ∖ L2</code>: r1 ∈ F1 <b>and</b> r2 ∉ F2.
+</dd></dl></div>
+<p>Same wiring, different accepting set. In the example: union accepts {EX, EY, OY}; intersection {EY}; difference {EX} (even a's, does <b>not</b> end in b). Also: <code>L1 ∖ L2 = L1 ∩ L2<sup>c</sup></code>, so difference follows from complement + intersection, which is a second way to prove it (TF 2013-14 Q5(a)).</p>
+<p>Union also follows from the product, so for two DFAs you may use <b>either</b> the NFA fork (small) or the product (stays a DFA).</p>
+
+<h3>Idea 8: reversal, by running the film backwards</h3>
+<p>Reverse every arrow. A string <code>w</code> that took the old machine from start to accept now takes the new machine from accept to start, reading w backwards. To make that a normal machine: the <b>old accepting states become starting points</b> (a new start with ε-arrows to all of them) and the <b>old start becomes the only accepting state</b>.</p>
+<div class="mats"><div><div class="figlabel">N: (ab)*a</div><div id="fr1"></div></div><div><div class="figlabel">N<sup>R</sup>: a(ba)*</div><div id="fr2"></div></div></div>
+<div class="exam"><div class="exam-src">TF 2024-25 Q13(b) · 10 marks</div>
+<div class="exam-q"><p>Prove that regular languages are closed under reversal.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Claim.</b> If L is regular, so is <code>L<sup>R</sup> = { w<sup>R</sup> : w ∈ L }</code>.</p>
+<p><b>Construction.</b> Let N = (Q, Σ, δ, q0, F) be an NFA for L. Build N′ = (Q ∪ {s}, Σ, δ′, s, {q0}) with a new start s:</p>
+<ul><li><code>q ∈ δ′(r, a)</code> exactly when <code>r ∈ δ(q, a)</code> (every arrow reversed, ε-arrows too);</li><li><code>δ′(s, ε) = F</code> (the new start jumps to every old accepting state).</li></ul>
+<p><b>Why it works.</b> N′ accepts x iff there is a path from some old accepting state to q0 reading x. Reversing that path gives a path in N from q0 to an accepting state reading <code>x<sup>R</sup></code>. So x is accepted by N′ iff <code>x<sup>R</sup> ∈ L</code>, i.e. x ∈ L<sup>R</sup>. So L<sup>R</sup> is recognised by an NFA, hence regular. ∎</p>
+</div></details></div>
+
+<h3>Idea 9: what is NOT closed</h3>
+<p>A class being closed under the big operations does not make it closed under everything.</p>
+<div class="tbl"><table class="mat">
+<tr><th>Claim</th><th>Verdict</th><th>Counterexample</th></tr>
+<tr><td>Every <b>subset</b> of a regular language is regular</td><td class="bad">false</td><td>a* is regular. {a<sup>p</sup> : p prime} ⊆ a* is not (chapter 6). (TF 2013-14 Q8(c))</td></tr>
+<tr><td>L1 ⊆ L2 ⊆ L3, L1 and L3 regular ⟹ L2 regular</td><td class="bad">false</td><td>same example: ∅ ⊆ prime-length a's ⊆ a*</td></tr>
+<tr><td>Union of <b>infinitely many</b> regular languages</td><td class="bad">not closed</td><td>{aⁿbⁿ} is the union of the one-string languages {aⁿbⁿ}, each regular</td></tr>
+<tr><td>A* = B* ⟹ A = B</td><td class="bad">false</td><td>A = {a}, B = {ε, a}: both give a*</td></tr>
+<tr><td>Union, concatenation, star, complement, intersection, difference, reversal of <b>regular</b> languages</td><td class="good">closed</td><td>this chapter</td></tr>
+</table></div>
+
+<h2>Exam mode</h2>
+<p>Closure shows up as a proof ("construct N for L1 ∪ L2, give δ"), a <b>bug hunt</b> ("someone proposes this construction; what is wrong?") or a short theory ("why does swapping work for DFAs but not NFAs?"). The proofs are almost word-for-word the definitions above.</p>
+<div class="write"><h4>What to write · prove closure under an operation</h4><ol>
+<li>"Let N1 = (Q1, Σ, δ1, q1, F1) and N2 = (Q2, Σ, δ2, q2, F2) recognise L1 and L2." (Say the sets are disjoint.)</li>
+<li>The new machine: Q, start, F, then δ for each case (including ε and the new states).</li>
+<li>A small picture of the wiring, with ε-arrows labelled.</li>
+<li>Two lines of "why": w in the language <b>⇒</b> an accepting run; accepted <b>⇒</b> w in the language.</li>
+<li>"Therefore the language is recognised by an NFA, so it is regular. ∎"</li>
+</ol></div>
+<div class="write"><h4>What to write · find the bug</h4><ol>
+<li>Say <b>which property</b> of the correct construction was dropped.</li>
+<li>Give a <b>concrete tiny machine</b> and a <b>concrete string</b> that the broken machine accepts wrongly (or rejects wrongly).</li>
+<li>Show the string's bad run and say why the string is not in the target language.</li>
+<li>State the fix.</li>
+</ol></div>
+
+<div class="exam"><div class="exam-src">TF Jan 2020 Term Q3(b) · 20 marks</div>
+<div class="exam-q"><p>NFA N1 = (Q1, Σ, δ1, q1, F1) recognises L1. Construct N = (Q, Σ, δ, q0, F) recognising L1*. For q ∈ Q and a ∈ Σ<sub>ε</sub>, write δ(q, a) (and the expression for F) in all cases, and explain.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>This is Idea 5 written out. <b>What to write:</b></p>
+<ul>
+<li><b>Q</b> = {q0} ∪ Q1, where q0 is a new state, not in Q1. <b>Start</b> = q0. <b>F</b> = {q0} ∪ F1.</li>
+<li><b>δ</b> in four cases:
+ <div class="tbl"><table class="mat">
+ <tr><th>state</th><th>input</th><th>δ(q, a)</th></tr>
+ <tr><td>q ∈ Q1, q ∉ F1</td><td>any a ∈ Σ<sub>ε</sub></td><td>δ1(q, a)</td></tr>
+ <tr><td>q ∈ F1</td><td>a ∈ Σ</td><td>δ1(q, a)</td></tr>
+ <tr><td>q ∈ F1</td><td>a = ε</td><td>δ1(q, ε) ∪ {q1}</td></tr>
+ <tr><td>q = q0</td><td>a = ε</td><td>{q1}</td></tr>
+ <tr><td>q = q0</td><td>a ∈ Σ</td><td>∅</td></tr>
+ </table></div></li>
+<li><b>Explain:</b> q0 accepting gives ε ∈ L*. The ε-arrow q0 → q1 starts the first chunk. Each accepting state of N1 has an ε-arrow back to q1 so a new chunk can start after any accepted chunk. A run of N on w therefore cuts w into chunks, each an accepting run of N1. Conversely a w = x1 x2 … xk with each xi ∈ L1 is accepted by running N1 on each chunk in turn.</li>
+</ul>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2013-14 Q5(a) · 8 marks</div>
+<div class="exam-q"><p>Prove that regular languages are closed under difference: <code>L1 ∖ L2 = { w | w ∈ L1 and w ∉ L2 }</code>.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Short proof.</b> <code>L1 ∖ L2 = L1 ∩ (L2)<sup>c</sup></code>. L2 regular ⟹ its complement is regular (swap accepting states of a complete DFA for L2). L1 and that complement are regular ⟹ their intersection is regular (product construction). ∎</p>
+<p><b>Direct proof.</b> Take complete DFAs D1 and D2. Product machine, accepting set <code>{ (r1, r2) : r1 ∈ F1 and r2 ∉ F2 }</code>. It accepts w iff D1 ends in F1 and D2 does not end in F2, i.e. w ∈ L1 and w ∉ L2. ∎</p>
+<p>Show the example: D1 = even a's, D2 = ends in b; difference accepts only the state <code>EX</code>.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2022-23 Q3(b) · 12 marks (also 2021-22 Q1(c), 2015-16 Q3(b))</div>
+<div class="exam-q"><p>Swapping accepting and non-accepting states of a DFA for L yields a DFA for the complement. Does this always work for an NFA? Give an example if not.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>No.</b> <b>Why it works for a DFA:</b> every string has exactly one run, ending in exactly one state. Swapping flips the one verdict.</p>
+<p><b>Why it fails for an NFA:</b> a string may have several runs. It is accepted if <b>some</b> run ends in F. After the swap it is accepted if some run ends in <b>Q ∖ F</b>. Both can happen at once, so a string may be accepted by both the machine and its "complement" (or by neither).</p>
+<p><b>Example:</b> the NFA from Idea 6, <code>q0 -a-> q1</code>, <code>q0 -a-> q2</code>, F = {q1} (language {a}). After the swap F′ = {q0, q2}; the string a still ends in q2, so it is accepted by both. The complement of {a} must reject it. <b>Fix:</b> subset-construct a DFA first, then swap.</p>
+</div></details></div>
+
+<h2>Test it yourself</h2>
+<p>The product machine (intersection of "even a's" and "ends in b"). Predict, then test: <code>abab</code>, <code>aab</code>, <code>ab</code>, <code>bb</code>.</p>
+<div id="try5"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Complement on an NFA</b> or on a DFA with missing arrows. Complete the DFA first.</li>
+<li><b>Star without a new start.</b> And forgetting the new start must accept ε.</li>
+<li><b>Concatenation:</b> forgetting that N1's accepting states stop accepting.</li>
+<li><b>Union:</b> sharing state names between N1 and N2. Rename so Q1 ∩ Q2 = ∅.</li>
+<li><b>Product:</b> using the wrong accepting rule: "or" for union, "and" for intersection, "r1 ∈ F1 and r2 ∉ F2" for difference.</li>
+<li><b>Reversal:</b> forgetting the ε-arrows from the new start to <b>all</b> old accepting states, or forgetting the old start becomes accepting.</li>
+<li><b>"Closed under subsets"</b> is false. A closure proof needs a <b>machine</b>, not an example.</li>
+</ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>Closed = regular in, regular out. To prove it, build a machine and say why it works.</li>
+<li><b>Union:</b> new start, ε to both. <b>Concatenation:</b> ε from every accepting state of N1 to q2, N1 stops accepting. <b>Star:</b> new accepting start, ε to q1, ε from accepting states back to q1.</li>
+<li><b>Complement:</b> swap F and Q ∖ F on a <b>complete DFA</b>; fails on NFAs and on partial DFAs.</li>
+<li><b>Product</b> (Q1 × Q2): union "or", intersection "and", difference "r1 ∈ F1, r2 ∉ F2". Also <code>L1 ∖ L2 = L1 ∩ L2<sup>c</sup></code>.</li>
+<li><b>Reversal:</b> flip arrows, new start with ε to old accepting states, old start accepts.</li>
+<li>Not closed: arbitrary subsets, infinite unions.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+const L1 = { start: 'p', accept: 'q', t: 'p -a-> q; q -b-> p' };                 // (ab)*a
+const EVEN = { start: 'E', accept: 'E', t: 'E -a-> O; O -a-> E; E -b-> E; O -b-> O', pos: { E: [0, 0], O: [1, 0] } };
+const ENDB = { start: 'X', accept: 'Y', t: 'X -a-> X; X -b-> Y; Y -a-> X; Y -b-> Y', pos: { X: [0, 0], Y: [1, 0] } };
+const withPos = (m, pos, down) => Object.assign(m, { pos, down: down || [] });
+const M1 = FA.mk(L1), M2 = FA.mk({ start: 'r', accept: 'r', t: 'r -a-> s; s -a-> r; r -b-> r; s -b-> s' });
+automaton('#fu', withPos(FA.union(M1, M2), { n: [0, 0.55], '1p': [1, 0], '1q': [2, 0], '2r': [1, 1.1], '2s': [2, 1.1] }, ['2r', '2s']));
+automaton('#fc', withPos(FA.concat(M1, M2), { '1p': [0, 0], '1q': [1, 0], '2r': [2, 0], '2s': [3, 0] }, ['2r', '2s']));
+automaton('#fs', withPos(FA.star(M1), { n: [0, 0], '1p': [1, 0], '1q': [2, 0] }));
+automaton('#fr1', withPos(M1, { p: [0, 0], q: [1, 0] }));
+automaton('#fr2', withPos(FA.reverse(M1), { n: [0, 0], q: [1, 0], p: [2, 0] }));
+const BAD = { start: 'p', accept: 'p,q', t: 'p -a-> q; q -b-> p', pos: { p: [0, 0], q: [1, 0] } };
+const GOOD = withPos(FA.star(M1), { n: [0, 0], '1p': [1, 0], '1q': [2, 0] });
+automaton('#fb1', BAD); automaton('#fb2', GOOD);
+tryMachine('#try1', BAD, { examples: ['ab', 'a', 'aba', 'abab', ''] });
+tryMachine('#try2', GOOD, { examples: ['ab', 'a', 'aba', 'abab', ''] });
+automaton('#fc1', EVEN); automaton('#fc2', withPos(FA.complement(FA.mk(EVEN)), EVEN.pos));
+const NF = { start: 'q0', accept: 'q1', t: 'q0 -a-> q1; q0 -a-> q2', pos: { q0: [0, 0.55], q1: [1, 0], q2: [1, 1.1] } };
+automaton('#fn1', NF); automaton('#fn2', { ...NF, accept: 'q0,q2' });
+tryMachine('#try3', { ...NF, accept: 'q0,q2' }, { examples: ['a', '', 'aa'] });
+automaton('#fd1', EVEN); automaton('#fd2', ENDB);
+const PROD = FA.product(FA.mk(EVEN), FA.mk(ENDB), 'and');
+tryMachine('#try4', PROD, { examples: ['abab', 'aab', 'ab', 'bb', ''] });
+tryMachine('#try5', PROD, { examples: ['abab', 'aab', 'ab', 'bb', 'aabb'] });
+
+practice('#p1', { id: 'c05-1', src: 'TF 2021-22 Q4(b) · 12 marks', q: 'Given NFAs N1 = (Q1, Σ, δ1, q1, F1) for L1 and N2 = (Q2, Σ, δ2, q2, F2) for L2, construct N = (Q, Σ, δ, q0, F) for <b>L1 ∪ L2</b>. Write δ in every case and explain why it works.',
+  steps: ['Which new state do you need, and what does it do?', 'What is F? What is δ on the new state, for ε and for ordinary symbols?'],
+  answer: '<p><code>Q = {q0} ∪ Q1 ∪ Q2</code> (disjoint, q0 new); start q0; <code>F = F1 ∪ F2</code>. <code>δ(q, a) = δ1(q, a)</code> for q ∈ Q1; <code>δ2(q, a)</code> for q ∈ Q2; <code>δ(q0, ε) = {q1, q2}</code>; <code>δ(q0, a) = ∅</code> for a ∈ Σ.</p><p><b>Why:</b> from q0 the only move is an ε into q1 or q2. After that the run stays inside one machine (no arrows between them) and ends in F1 or F2. So N accepts w iff N1 accepts w or N2 accepts w. ∎ Picture: the fork figure in Idea 3.</p>' });
+practice('#p2', { id: 'c05-2', src: 'TF 2023-24 Q3(b) · 13 marks', q: 'The star construction marks the old start of N1 accepting and adds <b>no</b> new start. For N1: <code>p -a-> q, q -b-> p</code>, start p, accept q, show a string that the broken machine wrongly accepts.',
+  steps: ['What language does N1 accept? Write four of its strings.', 'After marking p accepting, which short string ends in p?', 'Is that string a concatenation of strings from N1\'s language?'],
+  figs: [{ start: 'p', accept: 'p,q', t: 'p -a-> q; q -b-> p', pos: { p: [0, 0], q: [1, 0] } }],
+  answer: '<p>N1 accepts <code>(ab)*a</code>: a, aba, ababa… The broken machine (figure) ends in p after reading <code>ab</code>, so it accepts <code>ab</code>. But <code>ab</code> is not a concatenation of strings from {a, aba, ababa, …}: it would have to be cut as a|b, and b is not in the language. So the bug is real. Fix: new accepting start state, with an ε-arrow to p, so that nothing ever enters the start.</p>' });
+practice('#p3', { id: 'c05-3', src: 'TF 2022-23 Q3(b) / 2021-22 Q1(c) · 12 and 9 marks', q: '(a) Why does swapping accepting and non-accepting states of a DFA give the complement? (b) Does it work for an NFA? (c) What must you check about the DFA first?',
+  steps: ['(a) How many runs does a string have in a DFA? Where does each run end?', '(b) Can one string have a run ending in an accepting state and another ending outside?', '(c) What happens to a string that falls off the machine for lack of an arrow?'],
+  answer: '<p><b>(a)</b> In a DFA each string has exactly one run, ending in exactly one state. w ∈ L iff that state is in F, so w ∈ L<sup>c</sup> iff it is in Q ∖ F. <b>(b)</b> No: in an NFA w has several runs and is accepted if any run ends in F, so after the swap it may still be accepted (example: Idea 6). Convert to a DFA first. <b>(c)</b> The DFA must be <b>complete</b> (every state has an arrow for every symbol). A missing arrow makes the string die; the swap does not turn that rejection into an acceptance. Add a dead state first.</p>' });
+practice('#p4', { id: 'c05-4', src: 'TF 2024-25 Q13(b) · 10 marks', q: 'Prove that regular languages are closed under <b>reversal</b>. Then reverse the NFA for <code>(ab)*a</code> and say what language it accepts.',
+  steps: ['What do you do to every arrow? What new state do you need, and where does it point?', 'Which state is the only accepting state of the new machine?'],
+  figs: [{ start: 'n', accept: 'p', t: 'n -ε-> q; q -a-> p; p -b-> q', pos: { n: [0, 0], q: [1, 0], p: [2, 0] } }],
+  answer: '<p>Flip every arrow, add a new start with an ε-arrow to each old accepting state, and make the old start the only accepting state. A run of the new machine on x reversed is a run of the old machine on x<sup>R</sup>, so it accepts x iff x<sup>R</sup> ∈ L (full proof in Idea 8).</p><p>The reversed machine (figure) accepts <code>a(ba)*</code>: a, aba, ababa… That is the reverse of each string of <code>(ab)*a</code>. (Here the language happens to be its own reverse because (ab)<sup>n</sup>a reversed is a(ba)<sup>n</sup>, which is the same set.)</p>' });
+practice('#p5', { id: 'c05-5', src: 'TF 2013-14 Q5(a) · 8 marks', q: 'Prove regular languages are closed under difference. Do it two ways: from earlier closure results, and directly with a product machine.',
+  steps: ['Write L1 ∖ L2 using only ∩ and complement.', 'For the direct way: what are the accepting pairs?'],
+  answer: '<p><b>Way 1:</b> <code>L1 ∖ L2 = L1 ∩ L2<sup>c</sup></code>. Complement and intersection preserve regularity, so difference does.</p><p><b>Way 2:</b> product of complete DFAs, accepting set <code>{ (r1, r2) : r1 ∈ F1, r2 ∉ F2 }</code>. ∎</p>' });
+practice('#p6', { id: 'c05-6', src: 'TF 2022-23 Q4(a) · 10 marks (style)', q: 'D1 accepts strings over {a, b} with an <b>even number of a\'s</b>. D2 accepts strings that <b>end in b</b>. Build a DFA for <code>L(D1) ∪ L(D2)</code> with the product construction. Which pairs accept?',
+  steps: ['States are pairs (state of D1, state of D2). How many are there?', 'A pair accepts if the D1 part accepts OR the D2 part accepts.'],
+  figs: [FA.product(FA.mk(EVEN), FA.mk(ENDB), 'or')],
+  answer: '<p>Four states EX, EY, OX, OY (E/O = even/odd a\'s so far; X/Y = last symbol not b / is b). Start EX. Accepting: every pair with E or Y, i.e. <b>EX, EY, OY</b>. Only <b>OX</b> (odd number of a\'s and not ending in b) rejects. Check: <code>a</code> → OX rejected; <code>ab</code> → OY accepted (ends in b); <code>aa</code> → EX accepted (even).</p>' });
+practice('#p7', { id: 'c05-7', src: 'TF 2013-14 Q8(c) · 6 marks', q: 'Disprove by counterexample: <b>every subset of a regular language is regular</b>.',
+  steps: ['Pick a very simple regular language that contains many strings (a* is good).', 'Which non-regular language lives inside it?'],
+  answer: '<p><code>a*</code> is regular. The set <code>P = { a<sup>p</sup> : p is prime }</code> is a subset of it, but P is not regular (chapter 6: pumping lemma). So a subset of a regular language need not be regular. Same trick shows "sandwiched" languages <code>L1 ⊆ L2 ⊆ L3</code> with L1, L3 regular can be non-regular: ∅ ⊆ P ⊆ a*.</p>' });
+</script>
+</body>
+</html>

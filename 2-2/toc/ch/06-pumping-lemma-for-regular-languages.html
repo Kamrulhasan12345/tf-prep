@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pumping lemma for regular languages · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part I · Regular languages</div>
+<h1>Pumping lemma for regular languages</h1>
+<p class="lede">A machine with finite memory must repeat a state on a long string. That loop can be run once, twice, or not at all. If a language cannot survive that, no finite machine can recognise it.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li>A DFA with <b>p</b> states reading <b>p or more</b> symbols visits p+1 states, so it <b>repeats a state</b> (pigeonhole). The stretch between the two visits is a loop <code>y</code>.</li>
+<li><b>Pumping lemma:</b> if L is regular there is a number <b>p</b> such that every <code>w ∈ L</code> with <code>|w| ≥ p</code> splits <code>w = xyz</code> with <b>(1)</b> <code>|y| > 0</code>, <b>(2)</b> <code>|xy| ≤ p</code>, <b>(3)</b> <code>x yⁱ z ∈ L</code> for every <code>i ≥ 0</code>.</li>
+<li>It is used <b>only to prove a language is NOT regular</b>: as a game against an adversary who picks p and the split.</li>
+<li><b>Template:</b> assume regular, adversary gives p, <b>you</b> pick w ∈ L with |w| ≥ p (built from p), the adversary splits legally, <b>you</b> pick an i that leaves L. Contradiction.</li>
+<li>If a language can be pumped, that proves <b>nothing</b>. Never use the lemma to show a language is regular.</li>
+</ol></div>
+
+<h2>1. A story: the corridor with p rooms</h2>
+<p>A building has <b>p rooms</b> and a guard who remembers only which room he is in. You give him a long instruction list, one step per symbol. After <b>p steps</b> he has stood in <b>p+1 rooms</b> (counting the start). With only p rooms, he must have been in <b>some room twice</b>.</p>
+<p>Between the two visits he walked a <b>loop</b>. Walking that loop again, or skipping it, puts him in the same room at the end. So he gives the <b>same verdict</b>. This is the whole idea. Watch it on a real machine: three states, counting the a's mod 3 (accepts when the count is a multiple of 3). Press Play on the string <code>aaaaaa</code> (six a's, accepted).</p>
+<div id="t1"></div>
+<p>The state <code>r0</code> is visited at the start and again after three symbols. So the first three symbols (<code>aaa</code>) are a loop. Call it <code>y</code>. Nothing before it (<code>x = ε</code>), and the rest is <code>z = aaa</code>. Now pump: <code>z</code> alone (i = 0) is three a's, accepted. <code>y y z</code> (i = 2) is nine a's, accepted. Any number of copies of the loop is accepted.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: the statement</h3>
+<div class="def"><dl><dt>Pumping lemma (Sipser)</dt><dd>If L is a regular language, there is a number <b>p</b> (the pumping length) such that every string <code>s ∈ L</code> with <code>|s| ≥ p</code> can be written <code>s = xyz</code> with
+<br><b>1.</b> <code>|y| > 0</code> (the loop is not empty)
+<br><b>2.</b> <code>|xy| ≤ p</code> (the loop sits inside the first p symbols)
+<br><b>3.</b> <code>x yⁱ z ∈ L</code> for every <code>i ≥ 0</code> (any number of copies, including none)</dd></dl></div>
+<p>In the example: <code>x = ε</code>, <code>y = aaa</code>, <code>z = aaa</code>; <code>|y| = 3 > 0</code>; <code>|xy| = 3 ≤ p = 3</code>; and every <code>aaa·(aaa)^i</code> is accepted.</p>
+
+<h3>Idea 2: what each condition is for</h3>
+<div class="tbl"><table class="mat">
+<tr><th>Condition</th><th>Where it comes from</th><th>What it does for you</th></tr>
+<tr><td>|y| > 0</td><td>a repeat means at least one step in the loop</td><td>pumping really changes the string</td></tr>
+<tr><td>|xy| ≤ p</td><td>the repeat happens within the first p+1 states</td><td><b>tells you where y is</b>: inside the first p symbols</td></tr>
+<tr><td>xyⁱz ∈ L for all i</td><td>run the loop any number of times</td><td>gives you the contradiction when it fails</td></tr>
+</table></div>
+
+<h3>Idea 3: p can be any big enough number</h3>
+<p>The lemma says <b>there is</b> a p. If p works, so does every bigger number. It need not be the minimum. A DFA with 3 states gives p = 3, but p = 50 also works. (The 22-23 question below asks which numbers are pumping lengths.)</p>
+
+<h3>Idea 4: it is a game</h3>
+<p>To show L is not regular you assume it is, and then must survive an adversary. The order of moves is everything.</p>
+<div class="tbl"><table class="mat">
+<tr><th>Move</th><th>Who</th><th>What</th></tr>
+<tr><td>1</td><td>adversary</td><td>picks <b>p</b></td></tr>
+<tr><td>2</td><td><b>you</b></td><td>pick a string <code>w ∈ L</code>, <code>|w| ≥ p</code>. It must be built from p (like <code>aᵖbᵖ</code>).</td></tr>
+<tr><td>3</td><td>adversary</td><td>picks <b>any</b> split <code>w = xyz</code> with <code>|y| > 0</code> and <code>|xy| ≤ p</code></td></tr>
+<tr><td>4</td><td><b>you</b></td><td>pick an <b>i</b> with <code>xyⁱz ∉ L</code>. You win. Contradiction: L is not regular.</td></tr>
+</table></div>
+<p>The quantifiers are "for every p, <b>there is a w</b>, for every legal split, <b>there is an i</b>". You choose w and i; the adversary chooses p and the split. <b>You must beat every legal split</b>, so your argument has to cover all of them at once.</p>
+<p><b>Play it.</b> You are the adversary. Pick a language, then pick a split. Try to survive. Then press "Try every legal split".</p>
+<div id="game"></div>
+<p>For the non-regular languages, every legal split loses because |xy| ≤ p forces y into the leading block, so pumping unbalances the string. Switch to the last language: the regular "even number of a's". The adversary survives with <code>y = aa</code> for every p. That is what regular languages do, and why the game can never refute them.</p>
+
+<h3>Idea 5: the five-step template</h3>
+<div class="recipe"><h4>Recipe · prove L is not regular</h4><ol>
+<li><b>Assume</b> L is regular. Let <b>p</b> be its pumping length.</li>
+<li><b>Choose w ∈ L with |w| ≥ p</b>, written in terms of p. Pick it so that <b>the first p symbols are all one kind</b>, so y is forced to be one kind.</li>
+<li><b>Split.</b> Say: "by (2), |xy| ≤ p, so y lies inside the first block; y = aᵏ with k ≥ 1" (name the block, name the k).</li>
+<li><b>Pump:</b> choose i (usually 0 or 2) and compute <code>x yⁱ z</code> explicitly, showing the counts.</li>
+<li><b>Contradiction:</b> that string is not in L (say exactly why). So L is not regular. ∎</li>
+</ol></div>
+
+<div class="exam"><div class="exam-src">The classic example (same shape as TF 2008-09 Q5(b))</div>
+<div class="exam-q"><p>Prove that <code>L = { aⁿbⁿ : n ≥ 0 }</code> is not regular.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<ol>
+<li>Assume L is regular, with pumping length p.</li>
+<li>Take <code>w = aᵖbᵖ ∈ L</code>; <code>|w| = 2p ≥ p</code>.</li>
+<li>By (2) <code>|xy| ≤ p</code>, so y lies within the first p symbols, all a's: <code>y = aᵏ</code>, <code>1 ≤ k ≤ p</code> by (1).</li>
+<li>Take i = 2: <code>x y² z = aᵖ⁺ᵏ bᵖ</code>.</li>
+<li>It has p+k a's but p b's, and k ≥ 1, so it is not in L. Contradiction. L is not regular. ∎</li>
+</ol>
+<p>This is exactly what the game widget above does for you.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q11(a) · 15 marks</div>
+<div class="exam-q"><p>State the regular pumping lemma. Why can it not be used to prove that a language <i>is</i> regular? Then prove <code>L = { a^(n²) : n ≥ 0 }</code> is not regular.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Statement:</b> Idea 1 above.</p>
+<p><b>Why it cannot prove regularity:</b> the lemma says "regular ⟹ pumpable". That is a one-way street. Pumpable does not imply regular: there are non-regular languages that pass the pumping test. So passing the test says nothing; only <b>failing</b> it is informative.</p>
+<p><b>Proof for squares.</b></p>
+<ol>
+<li>Assume L is regular with pumping length p.</li>
+<li>Take <code>w = a^(p²)</code>. It is in L and <code>|w| = p² ≥ p</code> (for p ≥ 1).</li>
+<li>Since <code>|xy| ≤ p</code>, <code>y = aᵏ</code> with <code>1 ≤ k ≤ p</code>.</li>
+<li>Take i = 2: <code>x y² z = a^(p²+k)</code>.</li>
+<li><code>p² &lt; p² + k ≤ p² + p &lt; p² + 2p + 1 = (p+1)²</code>. The length lies strictly between two consecutive squares, so it is not a perfect square. Hence <code>xy²z ∉ L</code>. Contradiction. ∎</li>
+</ol>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q4(c) · 13 marks</div>
+<div class="exam-q"><p>Use the regular pumping lemma to show that <code>L = { a^(n!) : n ≥ 1 }</code> is not regular.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<ol>
+<li>Assume L is regular with pumping length p. We may take p ≥ 2 (a bigger p is still a pumping length).</li>
+<li>Take <code>w = a^(p!)</code>. It is in L, and <code>p! ≥ p</code>, so <code>|w| ≥ p</code>.</li>
+<li><code>y = aᵏ</code>, <code>1 ≤ k ≤ p</code>.</li>
+<li>Take i = 2: length <code>p! + k</code>.</li>
+<li><code>p! &lt; p! + k ≤ p! + p &lt; p!·(p+1) = (p+1)!</code>. The last step is <code>p &lt; p·p!</code>, true because p! ≥ 2. No factorial lies strictly between p! and (p+1)!, so <code>xy²z ∉ L</code>. Contradiction. ∎</li>
+</ol>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2019-20 Q4(c) · 15 marks</div>
+<div class="exam-q"><p>Use the pumping lemma to prove <code>L = { a²ⁿ b³ⁿ aⁿ : n ≥ 0 }</code> is not regular.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<ol>
+<li>Assume L is regular with pumping length p.</li>
+<li>Take <code>w = a²ᵖ b³ᵖ aᵖ</code> (n = p). It is in L and has length 6p ≥ p.</li>
+<li><code>|xy| ≤ p</code> puts y inside the first 2p a's: <code>y = aᵏ</code>, <code>1 ≤ k ≤ p</code>.</li>
+<li>Take i = 0 (or 2): <code>x z = a²ᵖ⁻ᵏ b³ᵖ aᵖ</code>.</li>
+<li>If this were <code>a²ⁿ b³ⁿ aⁿ</code> for some n, then 3n = 3p forces n = p, and then the first block would need 2p a's. It has 2p − k &lt; 2p. So <code>xz ∉ L</code>. Contradiction. ∎</li>
+</ol>
+</div></details></div>
+
+<h2>3. Why |xy| ≤ p, and why the lemma is useless for "is regular"</h2>
+<div class="exam"><div class="exam-src">TF 2023-24 Q2(a) · 15 marks</div>
+<div class="exam-q"><p>Justify why the regular pumping lemma requires <code>|xy| ≤ p</code>. Explain with an example language and its finite automaton.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Where it comes from.</b> Take a DFA with p states and a string of length ≥ p. After p symbols the DFA has been in p+1 states, so a repeat happens <b>within the first p symbols</b>. The first repeat marks the loop. So y lies in the first p symbols: <code>|xy| ≤ p</code>. (Figure: the mod-3 DFA above; the repeat of r0 comes after three symbols.)</p>
+<p><b>Why it matters.</b> It tells you <b>where y is</b>. Without it, y could sit anywhere in w, and many non-regular languages could not be refuted. Example: <code>L = { w : n₀(w) = n₁(w) }</code> (equal 0s and 1s). With <code>w = 0ᵖ1ᵖ</code> and y = the middle <code>01</code>, every <code>x yⁱ z</code> keeps the counts equal, so L passes conditions (1) and (3) <b>alone</b>. Only condition (2) forces y into the 0s, where pumping unbalances the string, and that is how we prove L non-regular.</p>
+<p>So (2) is the <b>handle</b> that makes the lemma sharp enough for proofs. Check it in the game: pick "equal number of 0s and 1s", and compare the legal splits (inside the 0s) with an illegal one (the middle).</p>
+</div></details></div>
+
+<h2>4. Pumping lengths</h2>
+<div class="exam"><div class="exam-src">TF 2022-23 Q2(b) · 15 marks</div>
+<div class="exam-q"><p>For <code>L = { a^(2+3k) : k ≥ 0 } ∪ { b^(10+12k) : k ≥ 0 }</code> over {a, b}, argue carefully whether 3, 5, 9 or 24 is a pumping length. Find the minimum pumping length.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>p is a pumping length if <b>every</b> w ∈ L with |w| ≥ p has some legal split that pumps. L = {a², a⁵, a⁸, …} ∪ {b¹⁰, b²², b³⁴, …}.</p>
+<ul>
+<li><b>a-strings.</b> y = aʲ. Pumping keeps the length ≡ 2 (mod 3) only if 3 | j. Pumping down (i = 0) needs 2 + 3k − j ≥ 2, so k ≥ 1. So y = aaa works for every a^(2+3k) with k ≥ 1 and |xy| = 3. The one exception a² (k = 0) is shorter than 3, so it is exempt as soon as p ≥ 3.</li>
+<li><b>b-strings.</b> y = bʲ must have 12 | j. So y has length ≥ 12, which needs p ≥ 12. And b¹⁰ cannot be pumped at all (pumping down needs a smaller member, none exists; pumping by length 1 to p breaks it). So b¹⁰ must be shorter than p: p > 10.</li>
+</ul>
+<div class="tbl"><table class="mat">
+<tr><th>p</th><th>Verdict and witness</th></tr>
+<tr><td>3, 5, 9</td><td class="bad">not a pumping length. w = b¹⁰ has length ≥ p but cannot be pumped (y must be 12 long, but |y| ≤ p).</td></tr>
+<tr><td>11</td><td class="bad">fails: w = b²² has length ≥ 11 but y needs length 12, so |xy| ≤ 11 is impossible.</td></tr>
+<tr><td>12</td><td class="good">works. a-strings: y = a³. b-strings of length ≥ 12 are b²², b³⁴, …: y = b¹², x = ε, |xy| = 12.</td></tr>
+<tr><td>24</td><td class="good">works for the same reason (any p ≥ 12 works).</td></tr>
+</table></div>
+<p><b>Minimum: p = 12.</b> A pumping length need not be the number of states of the smallest DFA; any p that works will do, and every larger p works too.</p>
+</div></details></div>
+
+<h2>5. Spot the bad proof</h2>
+<p>Teachers love "comment on this argument". Five mistakes cover almost everything.</p>
+<div class="tbl"><table class="mat">
+<tr><th>Mistake</th><th>Why it is wrong</th></tr>
+<tr><td>w does not depend on p (<code>w = 00011000</code>)</td><td>p could be bigger than |w|, then the lemma says nothing. Build w from p.</td></tr>
+<tr><td>|w| may be less than p (<code>w = 0^⌊p/3⌋…</code>)</td><td>the lemma only talks about |w| ≥ p. Check the length.</td></tr>
+<tr><td>You choose y yourself (<code>y = 01</code> in the middle)</td><td>the adversary chooses y. You must handle <b>every</b> y with |xy| ≤ p.</td></tr>
+<tr><td>Assuming y is in the first block of a string whose blocks are smaller than p (<code>0^(p/4)1^(p/4)…</code>)</td><td>|xy| ≤ p covers the whole string, so y may straddle blocks. Make the first block p long.</td></tr>
+<tr><td>"xyⁱz ∉ L for every i"</td><td>false: i = 1 gives w itself, which is in L. You need <b>some</b> i.</td></tr>
+<tr><td>Showing a string can be pumped, then "so L is regular"</td><td>the lemma is one-way. Pumpable proves nothing.</td></tr>
+</table></div>
+
+<div class="exam"><div class="exam-src">TF Jan 2020 Term Q1(b) · 12 marks (same question in 2017-18 Q3(b))</div>
+<div class="exam-q"><p>Explain what, if anything, is wrong: <b>(i)</b> L1 = {ww : w ∈ {0,1}*}. Choose <code>0ᵖ0ᵖ</code>, x = ε, y = (00)ᵏ, k ≤ p/2. Since xyⁱz ∈ L1 for all i ≥ 0, L1 is regular. <b>(ii)</b> L2 = {w : n₀(w) = 3·n₁(w)}. Choose <code>0³ᵖ1ᵖ</code> and y = 0001. Since xyⁱz ∈ L2 for all i, we have failed to show that L2 contradicts the lemma.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>(i) Wrong logic.</b> The lemma gives a <b>necessary</b> condition. Showing that one string (even every string) can be pumped never proves regularity. Also the prover does not get to choose y; the adversary does. In fact L1 is <b>not</b> regular: take <code>w = 0ᵖ10ᵖ1</code>, then y = 0ᵏ in the first block, and <code>xy²z = 0ᵖ⁺ᵏ10ᵖ1 ∉ L1</code> (the two halves differ).</p>
+<p><b>(ii) Illegal split.</b> With <code>w = 0³ᵖ1ᵖ</code> and <code>|xy| ≤ p</code>, y must lie within the first p symbols, which are all 0s. <code>y = 0001</code> contains a 1, which first appears at position 3p + 1, so it is not a legal choice. And the prover must handle <b>every</b> legal y, not pick a convenient one. Correct argument: y = 0ᵏ, k ≥ 1; then <code>xy²z = 0³ᵖ⁺ᵏ1ᵖ</code> has n₀ = 3p + k ≠ 3p = 3n₁, so it is outside L2, and L2 is not regular.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2021-22 Q1(d) · 9 marks</div>
+<div class="exam-q"><p>Comment on this argument: "Assume binary palindromes are regular with pumping length p. Let <code>w = 00011000</code>. Since w is a palindrome there are x, y, z satisfying the lemma. xy lies entirely in the initial 0ᵖ, so x and y contain only zeros. Pumping down gives xz, which cannot be a palindrome, so the language is not regular."</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Not acceptable.</b> <code>w = 00011000</code> is a fixed string; it must depend on p. If p &gt; 8 the lemma says nothing about w (it is shorter than p), and "the initial 0ᵖ" does not exist (w starts with only three 0s). The conclusion is true but the proof is wrong.</p>
+<p><b>Fix:</b> <code>w = 0ᵖ10ᵖ</code>. Then y = 0ᵏ (k ≥ 1) and <code>xz = 0ᵖ⁻ᵏ10ᵖ</code> is not a palindrome. ∎</p>
+</div></details></div>
+
+<h2>6. The closure shortcut</h2>
+<p>Sometimes the pumping argument is awkward. Use closure (chapter 5) to reduce to a language you already know is non-regular.</p>
+<p><b>Example.</b> <code>E = { w : n₀(w) = n₁(w) }</code> (equal 0s and 1s, any order). If E were regular, then <code>E ∩ 0*1*</code> would be regular too (regular ∩ regular). But <code>E ∩ 0*1* = { 0ⁿ1ⁿ }</code>, which is not regular. So E is not regular (TF 2006-07 Q3(a)). You can also prove it directly with <code>w = 0ᵖ1ᵖ</code>.</p>
+
+<h2>Exam mode</h2>
+<p>A pumping lemma question appears on <b>every</b> paper: a proof (10 to 15 marks), a spot-the-bug question, or "state and prove". The best marks come from writing the template cleanly. Typical bad habits: choosing w before naming p, forgetting to say why y consists of one kind of symbol, and forgetting that the contradiction must hold for <b>all</b> legal splits.</p>
+<div class="write"><h4>What to write · non-regularity proof</h4><ol>
+<li>"Assume L is regular. Let p be its pumping length."</li>
+<li>"Choose w = … ∈ L. |w| = … ≥ p." (Show w ∈ L.)</li>
+<li>"By the lemma w = xyz with |xy| ≤ p and |y| > 0. Because |xy| ≤ p, y consists only of … so y = …ᵏ, k ≥ 1."</li>
+<li>"Take i = …. Then xyⁱz = … ." Write the explicit string with its counts or length.</li>
+<li>"This string is not in L because … . Contradiction. Hence L is not regular. ∎"</li>
+</ol></div>
+<div class="write"><h4>What to write · "state the lemma"</h4><ol>
+<li>"If L is regular, there is p such that every s ∈ L with |s| ≥ p can be written s = xyz with (1) |y| > 0, (2) |xy| ≤ p, (3) xyⁱz ∈ L for all i ≥ 0."</li>
+<li>One sentence of intuition: pigeonhole, a DFA with p states repeats a state.</li>
+<li>If asked to prove it: take a DFA with p states and a string of length ≥ p, find the first repeated state, call the loop y.</li>
+</ol></div>
+<div class="write"><h4>What to write · "why only for proving non-regularity"</h4><ol>
+<li>The lemma is "regular ⟹ pumpable", so its contrapositive is "not pumpable ⟹ not regular".</li>
+<li>The converse (pumpable ⟹ regular) is false, so a language that can be pumped may still be non-regular.</li>
+</ol></div>
+
+<h2>Test it yourself</h2>
+<p>The mod-3 machine from the story. Predict, then test: <code>aaa</code>, <code>aaaaaab</code>, <code>aab</code>, and a string with 9 a's. Notice that adding or removing <code>aaa</code> never changes the verdict.</p>
+<div id="try1"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Choosing w before p.</b> w must be built from p.</li>
+<li><b>Short w.</b> |w| must be ≥ p. (<code>a^⌊p/3⌋</code> is a bug.)</li>
+<li><b>Choosing the split.</b> The adversary chooses. You cover every legal one by using |xy| ≤ p to fix what y looks like.</li>
+<li><b>Leaving the first block.</b> Make the first block exactly p long (<code>0ᵖ…</code>), so y is inside it.</li>
+<li><b>Wrong i.</b> i = 1 never works (it gives w). Use i = 0 or 2 (or i = q+1 for primes).</li>
+<li><b>"Pumpable ⟹ regular".</b> False.</li>
+<li><b>Forgetting k ≥ 1.</b> It is why the pumped string really differs.</li>
+<li><b>Showing only one split.</b> If y can be in several places, handle each, or choose w so only one is possible.</li>
+</ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>Pigeonhole: a p-state DFA repeats a state within p symbols; that loop <code>y</code> can be pumped.</li>
+<li>Lemma: L regular ⟹ ∃p ∀ s∈L, |s| ≥ p ∃ split <code>xyz</code>: |y| > 0, |xy| ≤ p, <code>xyⁱz ∈ L</code> ∀ i ≥ 0.</li>
+<li>Use it only to prove non-regularity. Pumpable does not mean regular.</li>
+<li>Template: assume regular, get p; choose w ∈ L from p; y is forced into the first block; pump (i = 0 or 2); the result leaves L.</li>
+<li>Your moves: w and i. The adversary: p and the split. Beat all splits.</li>
+<li>Any p ≥ a working p also works; the minimum need not equal the DFA size.</li>
+<li>Closure shortcut: regular ∩ regular is regular, so intersect with <code>0*1*</code> and reduce to <code>0ⁿ1ⁿ</code>.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+const M3 = { start: 'r0', accept: 'r0', t: 'r0 -a-> r1; r1 -a-> r2; r2 -a-> r0; r0 -b-> r0; r1 -b-> r1; r2 -b-> r2', pos: { r0: [0, 0], r1: [2, 0], r2: [1, 1.1] }, down: ['r2'] };
+trace('#t1', M3, 'aaaaaa');
+pumpGame('#game', { lang: 'anbn' });
+tryMachine('#try1', M3, { examples: ['aaa', 'aaaaaab', 'aab', 'aaaaaaaaa', ''] });
+
+practice('#p1', { id: 'c06-1', src: 'TF 2008-09 Q5(b) · 8 marks', q: 'Prove that <code>{ 0ⁿ10ⁿ : n ≥ 1 }</code> is not regular.',
+  steps: ['Which string do you pick? It must contain p and be in L.', 'Where does y lie, by |xy| ≤ p? What is it made of?', 'Pump up: what happens to the zeros on the left of the 1?'],
+  answer: '<p>Assume regular, pumping length p. Take <code>w = 0ᵖ10ᵖ ∈ L</code> (n = p ≥ 1). Since |xy| ≤ p, y = 0ᵏ with k ≥ 1, inside the first block. With i = 2: <code>xy²z = 0ᵖ⁺ᵏ10ᵖ</code>. The blocks of 0s on the two sides of the 1 now differ (p+k vs p), so the string is not in L. Contradiction. ∎</p>' });
+practice('#p2', { id: 'c06-2', src: 'TF 2016-17 Q4(c) / 2007-08 Q3(a) · 12 and 10 marks', q: 'Use the pumping lemma to show that <code>{ 1ⁿ : n is prime }</code> is not regular.',
+  steps: ['Take w = 1^q with q a prime that is at least p (there are infinitely many primes).', 'y = 1ᵏ with 1 ≤ k ≤ p. How long is xyⁱz? Write it as a function of q, k, i.', 'Choose i so the length factors as a product of two numbers, both at least 2.'],
+  answer: '<p>Assume regular with pumping length p. Pick a prime q ≥ p and <code>w = 1^q</code> (length ≥ p). Then y = 1ᵏ, 1 ≤ k ≤ p. The pumped string has length <code>q + (i−1)k</code>. Choose <b>i = q + 1</b>: length <code>q + qk = q(1 + k)</code>. Here q ≥ 2 and 1 + k ≥ 2, so the length is composite, hence <code>xyⁱz ∉ L</code>. Contradiction. ∎</p>' });
+practice('#p3', { id: 'c06-3', src: 'TF 2015-16 Q4(c) · 6 marks', q: 'Prove that A = <code>{ 0ⁿ1ⁿ2ⁿ : n ≥ 0 }</code> and B = <code>{ 0ⁱ1ʲ : i &gt; j }</code> are not regular.',
+  steps: ['A: take 0ᵖ1ᵖ2ᵖ and pump up.', 'B: pump up never leaves B (more 0s is fine). Which i should you use?'],
+  answer: '<p><b>A.</b> <code>w = 0ᵖ1ᵖ2ᵖ</code>. y = 0ᵏ (first block). i = 2: <code>0ᵖ⁺ᵏ1ᵖ2ᵖ</code> has more 0s than 1s, not in A. ∎</p><p><b>B.</b> <code>w = 0ᵖ⁺¹1ᵖ</code> (in B since p+1 &gt; p). y = 0ᵏ, 1 ≤ k ≤ p. <b>Pump down</b>, i = 0: <code>0ᵖ⁺¹⁻ᵏ1ᵖ</code> has at most p zeros and p ones, so i ≤ j: not in B. ∎ (Pumping up would stay in B, so i = 0 is the right choice here.)</p>' });
+practice('#p4', { id: 'c06-4', src: 'TF 2021-22 Q4(a) and 2023-24 Q2(a)', q: '(a) Why is the pumping lemma useful for negative proofs only? (b) A language passes the pumping test for some p. Is it regular?',
+  steps: ['Write the lemma as an implication. What is its contrapositive?', 'Can a non-regular language still satisfy the conditions?'],
+  answer: '<p><b>(a)</b> The lemma says: regular ⟹ pumpable. The contrapositive: not pumpable ⟹ not regular. So if you <b>fail</b> to pump (for some w, all splits), L is not regular. That is the only use.</p><p><b>(b)</b> Not necessarily. "Pumpable ⟹ regular" is false: some non-regular languages satisfy the pumping conditions for a suitable p. To prove a language <b>is</b> regular, give an automaton or a regex.</p>' });
+practice('#p5', { id: 'c06-5', src: 'TF 2017-18 Q3(b)(ii)(iii) · 17 marks', q: 'Skye argues: (ii) for L2 = {w : n₀(w) = 2·n₁(w)}, choose <code>0²ᵖ1ᵖ</code> and y = 01; since xyⁱz ∈ L2 for all i, the lemma is not contradicted. (iii) For L3 = {0ⁿ1ⁿ0ⁿ}, choose <code>0ᵏ1ᵏ0ᵏ</code> with k = ⌊p/3⌋; since xyⁱz ∉ L3 for every i and all y, L3 is not regular. What is wrong in each?',
+  steps: ['(ii) Is y = 01 allowed by |xy| ≤ p, given where the first 1 sits?', '(iii) Is |w| ≥ p? Is "for every i" true for i = 1?'],
+  answer: '<p><b>(ii)</b> y = 01 is not a legal split: |xy| ≤ p puts y inside the leading 0²ᵖ, so y = 0ᵏ. Then <code>xy²z = 0²ᵖ⁺ᵏ1ᵖ ∉ L2</code>, which is the correct proof. Skye\'s "failure" comes from an illegal, self-chosen y.</p><p><b>(iii)</b> Two errors. (a) <code>|w| = 3⌊p/3⌋</code> may be &lt; p, and the lemma promises nothing for such w; the string must have length ≥ p. (b) "xyⁱz ∉ L3 for every i" is false: for i = 1, <code>xyz = w ∈ L3</code>. We only need <b>some</b> i. The conclusion is true, but the proof needs e.g. <code>w = 0ᵖ1ᵖ0ᵖ</code>: y = 0ᵏ and <code>xz = 0ᵖ⁻ᵏ1ᵖ0ᵖ ∉ L3</code>.</p>' });
+practice('#p6', { id: 'c06-6', src: 'TF 2006-07 Q3(a) · 10 marks', q: 'Show that the language of strings with <b>equal numbers of 0s and 1s</b> (any order) is not regular. Give two proofs: the pumping lemma, and a closure argument.',
+  steps: ['Pumping: which string makes y forced into the 0s?', 'Closure: which regular language can you intersect with to isolate 0ⁿ1ⁿ?'],
+  answer: '<p><b>Pumping.</b> Assume regular with length p. <code>w = 0ᵖ1ᵖ</code>. y = 0ᵏ, k ≥ 1. <code>xy²z = 0ᵖ⁺ᵏ1ᵖ</code> has unequal counts: not in the language. ∎</p><p><b>Closure.</b> If E were regular, <code>E ∩ 0*1*</code> would be regular (closure under intersection, 0*1* is regular). But <code>E ∩ 0*1* = {0ⁿ1ⁿ}</code> is not regular (proved by pumping). Contradiction. ∎</p>' });
+practice('#p7', { id: 'c06-7', src: 'TF 2011-12 Q6(b)(i) · 10 marks', q: 'Prove that <code>{ www : w ∈ {0,1}* }</code> is not regular.',
+  steps: ['Pick a w that contains a 1, repeated: build from p zeros between the 1s.', 'In <code>(0ᵖ1)³</code>, where does y sit?', 'After pumping, are the three blocks of zeros still equal?'],
+  answer: '<p>Assume regular, pumping length p. Take <code>s = (0ᵖ1)³ = 0ᵖ10ᵖ10ᵖ1</code>, which is www with w = 0ᵖ1, and |s| = 3p + 3 ≥ p. y lies in the first block: y = 0ᵏ, 1 ≤ k ≤ p. With i = 0: <code>0ᵖ⁻ᵏ10ᵖ10ᵖ1</code>. If this were uuu, u would contain one 1 and end with it (the string ends in 1), so u = 0ᵃ1 and the three blocks of zeros would be equal. They are p−k, p, p. Not equal, so not in the language. ∎</p>' });
+</script>
+</body>
+</html>

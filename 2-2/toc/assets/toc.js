@@ -86,9 +86,11 @@ const FA = (() => {
     return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
   };
   function svg(m, o = {}) {
-    const R = 22, GX = 118, GY = 106, X0 = 74, Y0 = 76, hl = o.hl || [];
-    const n = m.states.length, cols = n <= 5 ? n : Math.ceil(n / 2), P = {};
-    m.states.forEach((s, i) => { const p = m.pos[s] || [i % cols, Math.floor(i / cols)]; P[s] = { x: X0 + p[0] * GX, y: Y0 + p[1] * GY }; });
+    const R = 22, GY = 106, X0 = 74, Y0 = 76, hl = o.hl || [];
+    const n = m.states.length, cols = n <= 5 ? n : Math.ceil(n / 2), P = {}, G = {};
+    m.states.forEach((s, i) => { G[s] = m.pos[s] || [i % cols, Math.floor(i / cols)]; });
+    const GX = o.gx || (Math.max(...Object.values(G).map(p => p[0])) > 6 ? 76 : 118); // wide machines get tighter columns
+    m.states.forEach(s => { P[s] = { x: X0 + G[s][0] * GX, y: Y0 + G[s][1] * GY }; });
     const W = Math.max(...Object.values(P).map(p => p.x)) + 58, H = Math.max(...Object.values(P).map(p => p.y)) + 72;
     const f = v => Math.round(v * 10) / 10;
     let edges = '', labels = '', nodes = '';
@@ -122,7 +124,161 @@ const FA = (() => {
     const st = P[m.start], start = `<path class="ed" marker-end="url(#m-fg)" d="M${st.x - R - 40},${st.y} L${st.x - R - 1},${st.y}"/>`;
     return `<svg class="fa" viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Automaton with states ${m.states.join(', ')}; start ${m.start}; accepting ${m.accept.join(', ') || 'none'}">${start}${edges}${nodes}${labels}</svg>`;
   }
-  return { EPS, mk, alphabet, closure, move, raw, run, isAcc, fmt, subset, toDFA, svg };
+
+  // ---------- regular expressions: parse, Thompson construction, GNFA state ripping ----------
+  // regex syntax: ∪ or + or | = union, juxtaposition = concatenation, * = star, ε, ∅, anything else = a symbol
+  function parseRx(src) {
+    const s = [...String(src)].filter(c => !/\s/.test(c));
+    let i = 0;
+    const alt = () => { let a = cat(); while (s[i] === '∪' || s[i] === '+' || s[i] === '|') { i++; a = { t: 'alt', a, b: cat() }; } return a; };
+    const cat = () => {
+      let a = null;
+      while (i < s.length && !'∪+|)'.includes(s[i])) { const b = star(); a = a ? { t: 'cat', a, b } : b; }
+      return a || { t: 'eps' };
+    };
+    const star = () => { let a = atom(); while (s[i] === '*') { i++; a = { t: 'star', a }; } return a; };
+    const atom = () => {
+      const c = s[i++];
+      if (c === '(') { const a = alt(); if (s[i++] !== ')') throw new Error('missing )'); return a; }
+      if (c === 'ε') return { t: 'eps' };
+      if (c === '∅') return { t: 'emp' };
+      if (c === '*' || c === undefined) throw new Error('bad regex');
+      return { t: 'sym', c };
+    };
+    const r = alt();
+    if (i < s.length) throw new Error('unexpected ' + s[i]);
+    return r;
+  }
+  const showRx = (a, p = 0) => {
+    const w = (q, t) => q < p ? '(' + t + ')' : t;
+    switch (a.t) {
+      case 'sym': return a.c; case 'eps': return 'ε'; case 'emp': return '∅';
+      case 'alt': return w(0, showRx(a.a, 0) + '∪' + showRx(a.b, 0));
+      case 'cat': return w(1, showRx(a.a, 1) + showRx(a.b, 1));
+      case 'star': return showRx(a.a, 2) + '*';
+    }
+  };
+  const rxToJS = a => {
+    switch (a.t) {
+      case 'sym': return a.c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); case 'eps': return '(?:)'; case 'emp': return '(?!)';
+      case 'alt': return '(?:' + rxToJS(a.a) + '|' + rxToJS(a.b) + ')';
+      case 'cat': return rxToJS(a.a) + rxToJS(a.b);
+      case 'star': return '(?:' + rxToJS(a.a) + ')*';
+    }
+  };
+
+  // Thompson construction (the lecture's version: ε-glue for concatenation, new start for union and star).
+  // Returns {spec, steps:[{label, kind, spec, hl}]}; every step is the machine for one sub-expression, laid out left to right.
+  function thompson(src) {
+    const ast = typeof src === 'string' ? parseRx(src) : src;
+    let n = 0; const nm = () => 'q' + n++, steps = [];
+    const shift = (f, dc, dr) => { const pos = {}; for (const k in f.pos) pos[k] = [f.pos[k][0] + dc, f.pos[k][1] + dr]; return { ...f, pos, ry: f.ry + dr, rmin: f.rmin + dr, rmax: f.rmax + dr, cmax: f.cmax + dc }; };
+    const spec = (f, hl) => {
+      const m = Math.min(...Object.values(f.pos).map(p => p[1])), pos = {};
+      for (const k in f.pos) pos[k] = [f.pos[k][0], f.pos[k][1] - m];
+      return { states: Object.keys(f.pos).join(','), start: f.start, accept: f.acc.join(','), t: f.edges.map(e => `${e[0]} -${e[1]}-> ${e[2]}`).join('; '), pos };
+    };
+    const go = a => {
+      let f;
+      if (a.t === 'sym') { const s = nm(), q = nm(); f = { start: s, acc: [q], edges: [[s, a.c, q]], pos: { [s]: [0, 0], [q]: [1, 0] }, ry: 0, rmin: 0, rmax: 0, cmax: 1, fresh: [s, q] }; }
+      else if (a.t === 'eps' || a.t === 'emp') { const s = nm(); f = { start: s, acc: a.t === 'eps' ? [s] : [], edges: [], pos: { [s]: [0, 0] }, ry: 0, rmin: 0, rmax: 0, cmax: 0, fresh: [s] }; }
+      else if (a.t === 'cat') {
+        const A = go(a.a), B0 = go(a.b), B = shift(B0, A.cmax + 1, A.ry - B0.ry);
+        f = { start: A.start, acc: B.acc, edges: [...A.edges, ...B.edges, ...A.acc.map(x => [x, 'ε', B.start])], pos: { ...A.pos, ...B.pos }, ry: A.ry, rmin: Math.min(A.rmin, B.rmin), rmax: Math.max(A.rmax, B.rmax), cmax: B.cmax, fresh: [] };
+      } else if (a.t === 'alt') {
+        const A0 = go(a.a), B0 = go(a.b), A = shift(A0, 1, 0), B = shift(B0, 1, A.rmax + 1 - B0.rmin), s = nm();
+        f = { start: s, acc: [...A.acc, ...B.acc], edges: [...A.edges, ...B.edges, [s, 'ε', A.start], [s, 'ε', B.start]], pos: { ...A.pos, ...B.pos, [s]: [0, (A.ry + B.ry) / 2] }, ry: (A.ry + B.ry) / 2, rmin: A.rmin, rmax: B.rmax, cmax: Math.max(A.cmax, B.cmax), fresh: [s] };
+      } else {
+        const A0 = go(a.a), A = shift(A0, 1, 0), s = nm();
+        f = { start: s, acc: [s, ...A.acc], edges: [...A.edges, [s, 'ε', A.start], ...A.acc.map(x => [x, 'ε', A.start])], pos: { ...A.pos, [s]: [0, A.ry] }, ry: A.ry, rmin: A.rmin, rmax: A.rmax, cmax: A.cmax, fresh: [s] };
+      }
+      steps.push({ label: showRx(a), kind: a.t, spec: spec(f), hl: f.fresh });
+      return f;
+    };
+    go(ast);
+    return { ast, steps, spec: steps[steps.length - 1].spec };
+  }
+
+  // GNFA state ripping. Labels are regexes {s, p} (p = precedence: 0 union, 1 concat, 2 atom/star); null = ∅.
+  const R = {
+    par: (x, p) => x.p < p ? '(' + x.s + ')' : x.s,
+    atom: s => ({ s, p: 2 }),
+    U: (a, b) => !a ? b : !b ? a : a.s === b.s ? a : { s: a.s + '∪' + b.s, p: 0 },
+    C: (a, b) => !a || !b ? null : a.s === 'ε' ? b : b.s === 'ε' ? a : { s: R.par(a, 1) + R.par(b, 1), p: 1 },
+    S: a => !a || a.s === 'ε' ? R.atom('ε') : a.star ? a : { s: R.par(a, 2) + '*', p: 2, star: true },
+  };
+  function rip(m, order) {
+    let names = ['S', ...m.states, 'T'];
+    const E = new Map(), put = (i, j, r) => E.set(i + '|' + j, R.U(E.get(i + '|' + j) || null, r));
+    put('S', m.start, R.atom('ε'));
+    m.accept.forEach(a => put(a, 'T', R.atom('ε')));
+    m.edges.forEach(e => e.syms.forEach(s => put(e.from, e.to, R.atom(s))));
+    const frames = [{ names: names.slice(), E: new Map(E) }];
+    for (const q of order) {
+      const rest = names.filter(x => x !== q), changes = [], loop = E.get(q + '|' + q) || null;
+      for (const i of rest) for (const j of rest) {
+        if (i === 'T' || j === 'S') continue;
+        const a = E.get(i + '|' + q), b = E.get(q + '|' + j);
+        if (!a || !b) continue;
+        const old = E.get(i + '|' + j) || null, nw = R.U(old, R.C(R.C(a, R.S(loop)), b));
+        E.set(i + '|' + j, nw); changes.push({ i, j, a, loop, b, old, nw });
+      }
+      for (const k of [...E.keys()]) if (k.split('|').includes(q)) E.delete(k);
+      names = rest;
+      frames.push({ names: names.slice(), E: new Map(E), ripped: q, changes });
+    }
+    const r = E.get('S|T') || null;
+    return { frames, regex: r ? r.s : '∅' };
+  }
+  const gnfaModel = (fr, o = {}) => mk({
+    states: fr.names, start: 'S', accept: ['T'], pos: o.pos, down: o.down,
+    edges: [...fr.E].map(([k, r]) => { const [from, to] = k.split('|'); return { from, to, syms: [r.s] }; }),
+  });
+
+  // ---------- closure constructions (each returns a new model) ----------
+  const build = (states, start, accept, t, extra = {}) => mk({ states, start, accept, t, ...extra });
+  const rn = (m, p) => ({ ...m, states: m.states.map(s => p + s), start: p + m.start, accept: m.accept.map(s => p + s), edges: m.edges.map(e => ({ ...e, from: p + e.from, to: p + e.to })) });
+  const tstr = es => es.map(e => `${e.from} -${e.syms.join(',')}-> ${e.to}`).join('; ');
+  const union = (a, b) => { const x = rn(a, '1'), y = rn(b, '2'); return build([ 'n', ...x.states, ...y.states ], 'n', [...x.accept, ...y.accept], tstr([...x.edges, ...y.edges]) + '; n -ε-> ' + x.start + '; n -ε-> ' + y.start); };
+  const concat = (a, b) => { const x = rn(a, '1'), y = rn(b, '2'); return build([...x.states, ...y.states], x.start, y.accept, tstr([...x.edges, ...y.edges]) + x.accept.map(f => `; ${f} -ε-> ${y.start}`).join('')); };
+  const star = a => { const x = rn(a, '1'); return build(['n', ...x.states], 'n', ['n', ...x.accept], tstr(x.edges) + '; n -ε-> ' + x.start + x.accept.map(f => `; ${f} -ε-> ${x.start}`).join('')); };
+  const reverse = a => build(['n', ...a.states], 'n', [a.start], a.edges.map(e => `${e.to} -${e.syms.join(',')}-> ${e.from}`).join('; ') + a.accept.map(f => `; n -ε-> ${f}`).join(''));
+  const isDFA = m => !m.isNFA && m.states.every(q => alphabet(m).every(a => m.edges.some(e => e.from === q && e.syms.includes(a))));
+  const complement = m => ({ ...m, accept: m.states.filter(q => !m.accept.includes(q)) });
+  // product of two complete DFAs; mode 'or' | 'and' | 'diff'. States sit on a grid (column = first machine, row = second).
+  function product(a, b, mode) {
+    const al = [...new Set([...alphabet(a), ...alphabet(b)])].sort(), nm = (p, q) => p.length === 1 && q.length === 1 ? p + q : p + '·' + q;
+    const next = (m, q, c) => m.edges.find(e => e.from === q && e.syms.includes(c)).to;
+    const st = [], t = [], pos = {}, down = [], acc = [];
+    a.states.forEach((p, i) => b.states.forEach((q, j) => {
+      const k = nm(p, q); st.push(k); pos[k] = [i + j * .5, j * 1.1]; if (j) down.push(k);
+      for (const c of al) t.push(`${k} -${c}-> ${nm(next(a, p, c), next(b, q, c))}`);
+      const x = a.accept.includes(p), y = b.accept.includes(q);
+      if (mode === 'or' ? x || y : mode === 'and' ? x && y : x && !y) acc.push(k);
+    }));
+    return mk({ states: st, start: nm(a.start, b.start), accept: acc, t: t.join('; '), pos, down });
+  }
+  return { EPS, mk, alphabet, closure, move, raw, run, isAcc, fmt, subset, toDFA, svg, parseRx, showRx, rxToJS, thompson, rip, gnfaModel, union, concat, star, reverse, isDFA, complement, product };
+})();
+
+// Pumping-lemma game logic (pure). A split is (xl, yl): x = w[0..xl), y = next yl symbols, z = rest.
+const PL = (() => {
+  const cnt = (s, c) => [...s].filter(x => x === c).length, sq = n => Math.round(Math.sqrt(n)) ** 2 === n;
+  const langs = {
+    anbn: { name: 'aⁿbⁿ  (n ≥ 0)', wtxt: 'aᵖbᵖ', w: p => 'a'.repeat(p) + 'b'.repeat(p), inL: s => { const m = s.match(/^(a*)(b*)$/); return !!m && m[1].length === m[2].length; } },
+    eq: { name: 'equal number of 0s and 1s', wtxt: '0ᵖ1ᵖ', w: p => '0'.repeat(p) + '1'.repeat(p), inL: s => cnt(s, '0') === cnt(s, '1') },
+    pal: { name: 'binary palindromes', wtxt: '0ᵖ10ᵖ', w: p => '0'.repeat(p) + '1' + '0'.repeat(p), inL: s => s === [...s].reverse().join('') },
+    ww: { name: 'ww  (w a binary string)', wtxt: '0ᵖ10ᵖ1', w: p => '0'.repeat(p) + '1' + '0'.repeat(p) + '1', inL: s => s.length % 2 === 0 && s.slice(0, s.length / 2) === s.slice(s.length / 2) },
+    sq: { name: 'a^(n²)  (n ≥ 0)', wtxt: 'a^(p²)', w: p => 'a'.repeat(p * p), inL: s => /^a*$/.test(s) && sq(s.length) },
+    even: { name: 'even number of a’s  (REGULAR!)', wtxt: 'a²ᵖ', regular: true, w: p => 'a'.repeat(2 * p), inL: s => /^a*$/.test(s) && s.length % 2 === 0 },
+  };
+  const legal = (w, p, xl, yl) => Number.isInteger(xl) && Number.isInteger(yl) && xl >= 0 && yl >= 1 && xl + yl <= p && xl + yl <= w.length;
+  const parts = (w, xl, yl) => [w.slice(0, xl), w.slice(xl, xl + yl), w.slice(xl + yl)];
+  const pump = (w, xl, yl, i) => { const [x, y, z] = parts(w, xl, yl); return x + y.repeat(i) + z; };
+  const splits = (w, p) => { const out = []; for (let xl = 0; xl <= p; xl++) for (let yl = 1; xl + yl <= p && xl + yl <= w.length; yl++) out.push([xl, yl]); return out; };
+  // smallest i in 0..4 that throws the pumped string out of L (or -1)
+  const breaker = (L, w, xl, yl) => { for (let i = 0; i <= 4; i++) if (!L.inL(pump(w, xl, yl, i))) return i; return -1; };
+  return { langs, legal, parts, pump, splits, breaker };
 })();
 
 // ---------- widgets (browser only) ----------
@@ -207,6 +363,83 @@ if (typeof document !== 'undefined') {
       cap: `Nothing new is left, so we stop. A DFA state accepts when its set contains an accepting NFA state (${m.accept.join(', ')}). ${s.rows.length} DFA state${s.rows.length > 1 ? 's' : ''} (the most it could have is 2<sup>${m.states.length}</sup> = ${2 ** m.states.length}).`
     });
     return stepper(sel, steps, { interval: o.interval || 2200 });
+  };
+
+
+  // 6. thompson(sel, regex): build the NFA piece by piece, one sub-expression per step
+  window.thompson = function thompson(sel, src, o = {}) {
+    const T = FA.thompson(src), say = {
+      sym: 'Base case: one arrow for the symbol.', eps: 'Base case: ε. One state that already accepts.', emp: 'Base case: ∅. One state, no arrows, nothing accepted.',
+      alt: 'Union: a <b>new start state</b> with an ε-arrow into each machine. Accepting states are the accepting states of both.',
+      cat: 'Concatenation: an ε-arrow from <b>every accepting state of the left machine</b> to the start of the right machine. The left machine’s states stop accepting.',
+      star: 'Star: a <b>new start state that accepts</b> (so ε is in the language), an ε-arrow to the old start, and an ε-arrow from every old accepting state back to the old start.',
+    };
+    const steps = T.steps.map((s, k) => ({ html: FA.svg(FA.mk(s.spec), { hl: s.hl }), cap: `<b>Step ${k + 1}</b>: machine for <code>${s.label}</code>. ${say[s.kind]}` + (k === T.steps.length - 1 ? ' <b>This is the answer.</b>' : '') }));
+    return stepper(sel, steps, { interval: o.interval || 2400 });
+  };
+
+  // 7. gnfa(sel, spec, order): DFA to regex by state ripping. spec.pos must place S and T too.
+  window.gnfa = function gnfa(sel, spec, order, o = {}) {
+    const m = norm(spec), r = FA.rip(m, order), drawOpts = { pos: spec.pos, down: spec.down || [] };
+    const draw = (fr, hl) => FA.svg(FA.gnfaModel(fr, drawOpts), { hl: hl || [] });
+    const steps = [
+      { html: FA.svg(m), cap: 'The DFA we want to turn into a regular expression.' },
+      { html: draw(r.frames[0]), cap: 'Step 1: add a <b>new start S</b> with an ε-arrow to the old start, and a <b>new accept T</b> with an ε-arrow from every old accepting state. Old accepting states stop accepting. Parallel arrows merge into one labelled <code>a∪b</code>.' },
+    ];
+    r.frames.slice(1).forEach((fr, k) => {
+      const prev = r.frames[k], q = fr.ripped;
+      steps.push({ html: draw(prev, [q]), cap: `Step ${2 * k + 2}: rip <b>${q}</b>. For every pair (i → j) that has a detour through ${q}: new label = <code>R(i,j) ∪ R(i,${q}) R(${q},${q})* R(${q},j)</code>.` });
+      const lines = fr.changes.map(c => `<li><code>${c.i} → ${c.j}</code>: was <code>${c.old ? c.old.s : '∅'}</code>; detour <code>${c.a.s}${c.loop ? '(' + c.loop.s + ')*' : ''}${c.b.s}</code>; now <b><code>${c.nw.s}</code></b></li>`).join('');
+      steps.push({ html: draw(fr), cap: `Step ${2 * k + 3}: ${q} is gone. ` + (lines ? 'Patched arrows:<ul>' + lines + '</ul>' : 'No detour went through it, so nothing to patch.') });
+    });
+    steps[steps.length - 1].cap += ` Only S and T are left, so the answer is the label on S → T: <b><code>${r.regex}</code></b>.`;
+    return stepper(sel, steps, { interval: o.interval || 2600 });
+  };
+
+  // 8. pumpGame(sel, {lang}): you are the adversary: pick a legal split, watch it get pumped out of L
+  window.pumpGame = function pumpGame(sel, o = {}) {
+    const h = host(sel), keys = Object.keys(PL.langs);
+    h.classList.add('game');
+    h.innerHTML = `<div class="g-row"><label>Language <select>${keys.map(k => `<option value="${k}">${PL.langs[k].name}</option>`).join('')}</select></label></div>
+      <div class="g-row"><b>1.</b> The adversary says the machine has <b>p</b> states: <input type="range" class="gp" min="2" max="7" value="4" aria-label="pumping length p"> p = <b class="pv">4</b></div>
+      <div class="g-row"><b>2.</b> We pick <code class="wt"></code>:</div>
+      <div class="g-str wv"></div>
+      <div class="g-row"><b>3.</b> You (the adversary) split it <code>w = xyz</code>. Length of x: <input type="number" class="gx" min="0" value="0"> length of y: <input type="number" class="gy" min="1" value="1"> <button type="button" class="rand">Random legal split</button></div>
+      <div class="g-str sv"></div>
+      <div class="g-out" aria-live="polite"></div>
+      <div class="g-row"><button type="button" class="all">Try every legal split</button></div>
+      <div class="g-all" aria-live="polite"></div>`;
+    const q = c => h.querySelector(c), sel1 = q('select'), gp = q('.gp'), gx = q('.gx'), gy = q('.gy');
+    sel1.value = o.lang && PL.langs[o.lang] ? o.lang : keys[0];
+    const cur = () => { const L = PL.langs[sel1.value], p = +gp.value; return { L, p, w: L.w(p) }; };
+    const span = (t, c) => t ? `<span class="${c}">${t}</span>` : '';
+    const redraw = () => {
+      const { L, p, w } = cur(), xl = +gx.value, yl = +gy.value;
+      q('.pv').textContent = p; q('.wt').textContent = L.wtxt + ' = ' + (w.length > 28 ? w.slice(0, 12) + '…' + w.slice(-8) : w) + '  (length ' + w.length + ')';
+      q('.wv').innerHTML = [...w.length > 40 ? w.slice(0, 40) + '…' : w].map(c => `<i>${c}</i>`).join('');
+      q('.all').closest('.g-row').nextElementSibling.innerHTML = '';
+      const ok = PL.legal(w, p, xl, yl), out = q('.g-out');
+      if (!ok) {
+        q('.sv').innerHTML = '';
+        out.innerHTML = `<span class="bad">Illegal split.</span> ${yl < 1 ? 'y must not be empty.' : xl < 0 ? 'x cannot be negative.' : `|xy| = ${xl + yl} but it must be at most p = ${p}` + (xl + yl > w.length ? ' (and w only has ' + w.length + ' symbols)' : '') + '.'}`;
+        return;
+      }
+      const [x, y, z] = PL.parts(w, xl, yl), vis = t => t.length > 24 ? t.slice(0, 10) + '…' + t.slice(-8) : t;
+      q('.sv').innerHTML = span(vis(x) || 'ε', 'sx') + span(vis(y), 'sy') + span(vis(z) || 'ε', 'sz') + ` <span class="muted">x · y · z</span>`;
+      const rows = [0, 1, 2, 3].map(i => { const t = PL.pump(w, xl, yl, i), inl = PL.langs[sel1.value].inL(t); return `<tr><td>i = ${i}</td><td><code>${t.length > 34 ? t.slice(0, 14) + '…' + t.slice(-12) : t || 'ε'}</code> (length ${t.length})</td><td>${inl ? '<b class="good">in L</b>' : '<b class="bad">NOT in L</b>'}</td></tr>`; }).join('');
+      const b = PL.breaker(L, w, xl, yl);
+      out.innerHTML = `<div class="tbl"><table class="mat">${rows}</table></div>` + (b >= 0 ? `<b class="bad">We win.</b> Pumping with i = ${b} gives a string outside L. Your split fails, as every legal split will.` : `<b class="good">You survive this split</b>: every pumped string stays in L. For a regular language that is exactly what the lemma promises, so the game can never prove it non-regular.`);
+    };
+    const reset = () => { const { p } = cur(); gx.max = p; gy.max = p; gx.value = 0; gy.value = 1; redraw(); };
+    q('.rand').addEventListener('click', () => { const { w, p } = cur(), a = PL.splits(w, p), s = a[Math.floor(Math.random() * a.length)]; gx.value = s[0]; gy.value = s[1]; redraw(); });
+    q('.all').addEventListener('click', () => {
+      const { L, w, p } = cur(), a = PL.splits(w, p), lost = a.filter(([xl, yl]) => PL.breaker(L, w, xl, yl) >= 0).length;
+      q('.g-all').innerHTML = lost === a.length ? `<b class="bad">All ${a.length} legal splits lose.</b> No matter how the adversary splits, we have an i that leaves L. That is the contradiction: L is not regular.`
+        : `<b class="good">${a.length - lost} of ${a.length} legal splits survive.</b> We cannot win this game, which is consistent with L being regular.`;
+    });
+    [gx, gy].forEach(e => e.addEventListener('input', redraw)); gp.addEventListener('input', reset); sel1.addEventListener('change', reset);
+    reset();
+    return h;
   };
 
   // 5. practice(sel, {id, q, src, steps, answer, figs}): mandatory practice card with self-grade

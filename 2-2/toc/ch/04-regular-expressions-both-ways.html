@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regular expressions both ways · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part I · Regular languages</div>
+<h1>Regular expressions both ways</h1>
+<p class="lede">A regular expression is a one-line recipe for a language. A machine is the same language as a drawing. This chapter walks the bridge in both directions.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li>A <b>regex</b> is built from <code>a</code>, <code>ε</code>, <code>∅</code> with three operations: <b>union</b> <code>∪</code>, <b>concatenation</b> (write side by side), <b>star</b> <code>*</code>. Precedence: <b>star, then concatenation, then union</b>.</li>
+<li><b>Regex → NFA</b> (Thompson): build the machine piece by piece, one sub-expression at a time, glued with ε-arrows.</li>
+<li><b>DFA/NFA → regex</b> (GNFA): add a new start S and new accept T, then <b>rip out</b> the states one by one. Each rip patches every detour with <code>R(i,j) ∪ R(i,q) R(q,q)* R(q,j)</code>.</li>
+<li>So <b>regex = NFA = DFA</b>: Kleene's theorem. All three describe exactly the regular languages.</li>
+</ol></div>
+
+<h2>Part A. Reading and writing regexes</h2>
+<h3>Idea 1: three smallest languages</h3>
+<p>Every regex starts from three atoms.</p>
+<div class="tbl"><table class="mat">
+<tr><th>Regex</th><th>Language it means</th><th>In words</th></tr>
+<tr><td><code>a</code></td><td>{a}</td><td>exactly the one-symbol string a</td></tr>
+<tr><td><code>ε</code></td><td>{ε}</td><td>exactly the empty string (one string, of length 0)</td></tr>
+<tr><td><code>∅</code></td><td>{ } </td><td>no string at all</td></tr>
+</table></div>
+<p><code>ε</code> and <code>∅</code> are <b>different</b>. A box with an empty note inside is not the same as no box. (This is a favourite short question: "∅ and ε are languages over any alphabet. Are they equivalent?" No: {ε} has one string, ∅ has none.)</p>
+
+<h3>Idea 2: three ways to combine</h3>
+<div class="tbl"><table class="mat">
+<tr><th>Operation</th><th>Written</th><th>Means</th><th>Example</th></tr>
+<tr><td>Union</td><td><code>R ∪ S</code></td><td>a string of R <b>or</b> a string of S</td><td><code>0∪1</code> = {0, 1}</td></tr>
+<tr><td>Concatenation</td><td><code>RS</code></td><td>a string of R, <b>then</b> a string of S</td><td><code>01</code> = {01}</td></tr>
+<tr><td>Star</td><td><code>R*</code></td><td><b>zero or more</b> strings of R in a row</td><td><code>0*</code> = {ε, 0, 00, 000, …}</td></tr>
+</table></div>
+<p>Precedence, like algebra: <b>star binds tightest, union loosest</b>. So <code>ab*∪c</code> means <code>(a(b*))∪c</code>. Use brackets whenever in doubt. Notation note: Hopcroft-Motwani-Ullman write union as <code>+</code> (so <code>0+1</code>). Both mean the same thing; the TF papers use both.</p>
+
+<h3>Idea 3: read a regex in English</h3>
+<p>Read left to right, one piece at a time.</p>
+<div class="tbl"><table class="mat">
+<tr><th>Regex</th><th>Language</th></tr>
+<tr><td><code>(0∪1)*</code></td><td>every binary string (any number of "a 0 or a 1")</td></tr>
+<tr><td><code>0*10*</code></td><td>exactly one 1</td></tr>
+<tr><td><code>Σ*1Σ*</code></td><td>contains at least one 1 (Σ stands for <code>0∪1</code>)</td></tr>
+<tr><td><code>(0∪1)*1(0∪1)</code></td><td>second symbol from the right is 1</td></tr>
+<tr><td><code>0*(10*10*)*</code></td><td>even number of 1s</td></tr>
+<tr><td><code>(ε∪1)(01)*(ε∪0)</code></td><td>alternating 0s and 1s (no 00, no 11)</td></tr>
+</table></div>
+<p>Try one from a real paper (TF Jan 2020 Q4(a)): describe <code>(1∪ε)(00*1)*0*</code>. Each <code>00*1</code> is "one or more 0s, then a 1". So every 1 (except an optional first one) is <b>preceded by a 0</b>, and the string may end in 0s. That is: <b>no two 1s in a row</b>. The practice section has it as a card.</p>
+
+<h3>Idea 4: five identities worth knowing</h3>
+<div class="tbl"><table class="mat">
+<tr><th>Identity</th><th>Why</th></tr>
+<tr><td><code>R ∪ ∅ = R</code></td><td>adding no strings changes nothing</td></tr>
+<tr><td><code>Rε = R</code></td><td>gluing nothing on the end changes nothing</td></tr>
+<tr><td><code>R∅ = ∅</code></td><td>you need a string from ∅, and there is none</td></tr>
+<tr><td><code>∅* = {ε}</code></td><td>"zero or more copies" always allows <b>zero</b> copies, which glue to ε. One or more copies of ∅ would need a string of ∅.</td></tr>
+<tr><td><code>(R*)* = R*</code></td><td>zero or more of "zero or more" is still "zero or more"</td></tr>
+</table></div>
+<p><b>Careful:</b> <code>(R∪S)* ≠ R*∪S*</code>. Take R = a, S = b: <code>ab</code> is in the left side, but the right side only has all-a's or all-b's strings (TF 2013-14 Q5(b) asks for exactly this counterexample).</p>
+
+<h3>Idea 5: writing a regex = splitting the language</h3>
+<div class="recipe"><h4>Recipe · writing a regex from words</h4><ol>
+<li><b>Split</b> the language into easy parts: "before", "the interesting bit", "after". The glue is concatenation.</li>
+<li><b>Anything may go here</b> = <code>Σ*</code>. "Contains w" = <code>Σ* w Σ*</code>.</li>
+<li><b>Counting</b>: put the symbols that do <b>not</b> matter in star-loops between the ones that do. "Exactly two 1s" = <code>0*10*10*</code>.</li>
+<li><b>Divisible by k</b>: repeat a block of k of the counted symbol: <code>b*(ab*ab*ab*)*</code> is "number of a's divisible by 3".</li>
+<li><b>Either/or</b>: union. "Both X and Y in any order": union of the two orders (plus the overlapping case if they can share symbols).</li>
+<li><b>Check</b> with one short string that should be in and one that should be out.</li>
+</ol></div>
+
+<div class="exam"><div class="exam-src">TF 2019-20 Q4(b) · parts (i) and (ii)</div>
+<div class="exam-q"><p>Over {a, b}, write regular expressions for (i) the number of a's divisible by 3; (ii) no more than three a's.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<ul>
+<li><b>(i)</b> <code>b*(ab*ab*ab*)*</code>. The b's are free. Every block <code>ab*ab*ab*</code> holds exactly three a's, so the total is a multiple of 3 (zero blocks = zero a's, which is divisible by 3).</li>
+<li><b>(ii)</b> <code>b*(a∪ε)b*(a∪ε)b*(a∪ε)b*</code>. Three "optional a" slots with b's around them: 0, 1, 2 or 3 a's.</li>
+</ul>
+<p>Check (i) on <code>abbaba</code> (three a's): <code>abb · ab · a</code> is one block <code>ab*ab*ab*</code>. Accepted. Check (ii) on <code>aaaa</code>: needs 4 slots, only 3. Rejected.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q4(b) · 12 marks</div>
+<div class="exam-q"><p>Over {a, b}, which regexes describe the strings with <b>no more than one occurrence of aa</b> (overlaps count: <code>aaa</code> has two)? Give reasons for every option.<br>
+A. <code>(b∪ab)*(ε∪a∪aa)(b∪ab)*</code><br>B. <code>(b∪ab)*(ε∪a∪aa)(b∪ba)*</code><br>C. <code>(b∪ab)*(ε∪a)(b∪ba)*</code><br>D. <code>(b∪ba)*(ε∪a∪aa)(b∪ba)*</code></p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Two useful facts first.</b> <code>(b∪ab)*</code> = strings with no aa that are empty or <b>end in b</b>. <code>(b∪ba)*</code> = strings with no aa that are empty or <b>start with b</b>.</p>
+<div class="tbl"><table class="mat">
+<tr><th>Option</th><th>Verdict</th><th>Reason</th></tr>
+<tr><td>A</td><td class="bad">wrong</td><td>The right part may <b>start with a</b> (from <code>ab</code>). Middle <code>aa</code> then <code>ab</code> gives <code>aaab</code>: two aa's. Too much.</td></tr>
+<tr><td>B</td><td class="good">correct</td><td>Left part ends in b (or is empty), right part starts with b (or is empty), so the middle ε, a or aa is isolated. At most one aa. And every wanted string fits: split at its one aa (or at its last a if it has none).</td></tr>
+<tr><td>C</td><td class="bad">wrong</td><td>Safe but incomplete: with <code>ε∪a</code> in the middle it can never produce <code>aa</code>, so <code>aa</code> and <code>baab</code> are missing.</td></tr>
+<tr><td>D</td><td class="bad">wrong</td><td>The left part may <b>end in a</b> (from <code>ba</code>). <code>ba · aa</code> = <code>baaa</code>: two aa's. Too much.</td></tr>
+</table></div>
+<p>Only <b>B</b>. Every option fails in one of two ways: it lets a bad string in (A, D) or leaves a good string out (C). Hunt for one short counterexample string each time.</p>
+</div></details></div>
+
+<h2>Part B. Regex to NFA: Thompson's construction</h2>
+<p><b>Story.</b> A regex is built from small pieces. So build the machine from small pieces too. For every piece, a tiny machine. Glue the machines with ε-arrows. That is all of it.</p>
+
+<h3>Idea 6: the three atoms</h3>
+<div class="mats"><div><div class="figlabel">a</div><div id="fa"></div></div><div><div class="figlabel">ε</div><div id="fe"></div></div><div><div class="figlabel">∅</div><div id="fn"></div></div></div>
+<p><code>a</code>: read one symbol, land in an accepting state. <code>ε</code>: the start state already accepts and has no arrows. <code>∅</code>: no accepting state, so nothing is ever accepted.</p>
+
+<h3>Idea 7: three gluing rules</h3>
+<p>Say we already have machines for the two small pieces. Here they are for the smallest pieces <code>a</code> and <code>b</code>.</p>
+<div class="mats"><div><div class="figlabel">union: a ∪ b</div><div id="fu"></div></div><div><div class="figlabel">concatenation: ab</div><div id="fc"></div></div><div><div class="figlabel">star: a*</div><div id="fs"></div></div></div>
+<div class="recipe"><h4>Recipe · Thompson (regex → NFA)</h4><ol>
+<li>Parse the regex into its tree: atoms at the bottom, then star / concatenation / union above them. Build <b>bottom-up</b>.</li>
+<li><b>Union</b> <code>R∪S</code>: a <b>new start state</b> with an ε-arrow into the start of each machine. Accepting states = those of both machines.</li>
+<li><b>Concatenation</b> <code>RS</code>: an ε-arrow from <b>every accepting state of R's machine</b> to the start of S's machine. The R-states stop being accepting.</li>
+<li><b>Star</b> <code>R*</code>: a <b>new start state that is accepting</b> (so ε is allowed) with an ε-arrow to R's old start; an ε-arrow from <b>every old accepting state back to the old start</b> (so we can go round again). Old accepting states stay accepting.</li>
+<li>Number the states and draw the whole thing once at the end. Check with one string in, one out.</li>
+</ol></div>
+<p>Watch it build the lecture example <code>(ab ∪ a)*</code>. Each step is one node of the tree. The glowing circles are the states added by that step.</p>
+<div id="th1"></div>
+<p>Why does star need a <b>new</b> start? Without it, an arrow that goes back into the old start would let strings loop through the start and accept things that are not in R* (chapter 5 has the exact bug from TF 2023-24 Q3(b)).</p>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q13(c) · 13 marks</div>
+<div class="exam-q"><p>Convert <code>(ab*c ∪ ac)*</code> to an NFA by Thompson's construction.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>Tree, bottom-up: <code>b*</code>; then <code>a · b* · c</code>; then <code>a · c</code>; union of those two; star of the union. Eleven steps below. The last frame is the answer. Draw it the same way: five symbol machines, one new state for <code>b*</code>, one for the union, one for the outer star (13 states).</p>
+<div id="th2"></div>
+<p><b>What to write:</b> the tree of the expression, the machine for each node (or just the last big one if time is short), ε written as ε, start arrow, double circles. Then test below: <code>acac</code> and <code>abbc</code> must be accepted; <code>ab</code> and <code>ca</code> rejected; ε is accepted (the star's new start accepts).</p>
+<div id="try1"></div>
+</div></details></div>
+
+<h2>Part C. DFA to regex: the GNFA and state ripping</h2>
+<p><b>Story.</b> Imagine the machine is a building of rooms (states) joined by corridors (arrows). You want one sentence describing every route from the entrance to the exit. Demolish the rooms one at a time. Before you knock a room down, <b>give every pair of rooms that used to connect through it a new corridor</b> whose sign describes the whole detour. When only the entrance and the exit remain, the sign on the one corridor between them is your regex.</p>
+
+<h3>Idea 8: arrows may carry whole regexes</h3>
+<p>A <b>GNFA</b> (generalised NFA) is an NFA whose arrows are labelled by <b>regular expressions</b>, not single symbols. An arrow labelled <code>R</code> means "you may travel here while reading any string that matches R". Two parallel arrows <code>a</code> and <code>b</code> merge into one arrow <code>a∪b</code>. No arrow is the same as an arrow labelled <code>∅</code>.</p>
+
+<h3>Idea 9: the two helpers S and T</h3>
+<ul>
+<li>A <b>new start state S</b> with an ε-arrow to the old start. Nothing enters S.</li>
+<li>A <b>new accept state T</b> with an ε-arrow from every old accepting state. Nothing leaves T. T is the only accepting state now.</li>
+</ul>
+<p>This makes sure the start and the accept are never ripped and never have loops.</p>
+
+<h3>Idea 10: ripping one state</h3>
+<p>Remove an inside state <code>q</code>. For every pair <b>i → j</b> (i and j still there), the old direct arrow <code>R4</code> is joined by the detour through q: go in <code>R1</code>, stay in q as long as you like (<code>R2*</code>), go out <code>R3</code>.</p>
+<div class="mats"><div><div class="figlabel">before</div><div id="fr1"></div></div><div><div class="figlabel">after ripping q</div><div id="fr2"></div></div></div>
+<div class="recipe"><h4>Recipe · DFA/NFA → regex</h4><ol>
+<li>Add S and T (Idea 9). Merge parallel arrows with ∪.</li>
+<li>Pick any inside state q. For <b>every</b> i → j with an arrow into q from i and an arrow out of q to j (i = j allowed, which makes a loop): new label <code>R(i,j) ∪ R(i,q) · R(q,q)* · R(q,j)</code>. Missing arrows are ∅. If q has no loop, <code>R(q,q)*</code> is just ε and disappears.</li>
+<li>Delete q and its arrows.</li>
+<li>Repeat until only S and T remain. The label on S → T is the answer.</li>
+<li>Simplify with the identities (<code>Rε = R</code>, <code>R∪∅ = R</code>), but don't spend marks on prettiness: "correct, not necessarily the prettiest" is accepted.</li>
+</ol></div>
+<p>Do it for the DFA "even number of 1s". Press Play and watch each rip. Notice <code>E → E</code>: the old loop <code>0</code> is joined by the detour <code>1 0* 1</code> through O.</p>
+<div id="g1"></div>
+<p>A second machine with three states: "no two 1s in a row". D is the dead state (a trap that reaches nothing accepting). Ripping it first changes nothing, which is why you may drop dead states before starting. Then rip B, then A. The order changes the look of the answer, never the language.</p>
+<div id="g2"></div>
+
+<div class="exam"><div class="exam-src">In the style of TF 2012-13 Q7(b) and 2011-12 Q7(c) · 13 marks, "convert the DFA into a regular expression"</div>
+<div class="exam-q"><p>Convert the DFA below ("ends in 1") into a regular expression using the GNFA method. Rip P first, then Q.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<div id="f3"></div>
+<ul>
+<li><b>Add S and T:</b> S →ε→ P, and Q →ε→ T.</li>
+<li><b>Rip P</b> (it has a loop <code>0</code>, so <code>R(P,P)* = 0*</code>). The detour S → P → Q gives <code>S→Q = ε · 0* · 1 = 0*1</code>. The detour Q → P → Q gives <code>Q→Q = 1 ∪ (0 · 0* · 1) = 1∪00*1</code>.</li>
+<li><b>Rip Q:</b> S →<code>0*1</code>→ Q (loop <code>1∪00*1</code>) →ε→ T. So <code>S→T = 0*1(1∪00*1)*</code>.</li>
+</ul>
+<p><b>Answer: <code>0*1(1∪00*1)*</code></b>. Sanity check: <code>1</code>, <code>01</code>, <code>1001</code> must match; <code>10</code> must not. The animation below does the same steps for you.</p>
+<div id="g3"></div>
+</div></details></div>
+
+<h2>Exam mode</h2>
+<p>Regex is the "confusing" topic according to seniors: three to four parts on most papers (reading, writing, simplifying, "which options are correct"), plus a conversion in one question. Two habits win marks: <b>test every answer on one short string in and one out</b>, and <b>say the idea in a sentence</b> before the symbols.</p>
+<div class="write"><h4>What to write · regex → NFA</h4><ol>
+<li>The parse tree (one line), built bottom-up.</li>
+<li>For each node: its machine (or a clearly numbered sequence of drawings).</li>
+<li>Final NFA with ε-arrows labelled ε, start arrow, double circles. State the accepting states.</li>
+<li>One accepted and one rejected string, traced.</li>
+</ol></div>
+<div class="write"><h4>What to write · DFA/NFA → regex</h4><ol>
+<li>"Add new start S and accept T", with the ε-arrows. Redraw once.</li>
+<li>For each rip: <b>name the state</b>, then write the formula with the actual labels: <code>R(i,j) ∪ R(i,q) R(q,q)* R(q,j)</code>.</li>
+<li>The redrawn machine after each rip (or at least a table of changed arrows).</li>
+<li>The final label on S → T. A one-line sanity check.</li>
+</ol></div>
+<div class="write"><h4>What to write · "Prove: regular iff described by a regex" (Kleene)</h4><ol>
+<li><b>(⇐) regex → NFA</b>, by induction on the regex: the three atoms have machines; union, concatenation and star reuse the closure constructions.</li>
+<li><b>(⇒) DFA → regex</b>: GNFA, then ripping. Say why one rip keeps the language: any path through q reads exactly a string of <code>R(i,q) R(q,q)* R(q,j)</code>.</li>
+<li>Conclude: regex = NFA = DFA.</li>
+</ol></div>
+<p><b>Why do we need regexes if automata do the same job?</b> (TF 2007-08 Q4(c)). Regexes are <b>short, textual, and easy to write and search with</b> (programs, grep, lexers), while automata are <b>easy to run</b>. The theorem says you can always move between them.</p>
+
+<h2>Test it yourself</h2>
+<p>The Thompson machine for <code>(ab ∪ a)*</code>. Predict, then test: <code>aab</code>, <code>abab</code>, <code>ba</code>, the empty string (leave the box empty).</p>
+<div id="try2"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Precedence.</b> <code>ab*</code> is <code>a(b*)</code>, not <code>(ab)*</code>. <code>a∪bc</code> is <code>a∪(bc)</code>.</li>
+<li><b>ε versus ∅.</b> <code>∅* = {ε}</code>, not ∅. <code>R∅ = ∅</code>, but <code>R∪∅ = R</code>.</li>
+<li><b>(R∪S)* ≠ R*∪S*.</b> The left one lets you switch between R and S.</li>
+<li><b>Thompson, concatenation:</b> the first machine's old accepting states must stop accepting. Forgetting makes the NFA accept too much.</li>
+<li><b>Thompson, star:</b> new start must accept. Without it ε is lost; without the new start, loops corrupt the language.</li>
+<li><b>Ripping: forgot the loop.</b> If q has a self-loop <code>R(q,q)</code>, the detour includes <code>R(q,q)*</code>.</li>
+<li><b>Ripping: forgot i = j.</b> A detour from i back to i becomes a loop on i.</li>
+<li><b>Ripping: forgot brackets.</b> Union inside a concatenation needs brackets: <code>0(1∪2)3</code>, not <code>0 1∪2 3</code>.</li>
+<li><b>Skipping S and T.</b> If the start has an arrow coming in, or an accepting state has an arrow going out, the formula breaks.</li>
+</ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>Atoms <code>a</code>, <code>ε</code>, <code>∅</code>; operations ∪, concatenation, star. Star binds tightest. <code>∅* = {ε}</code>; <code>(R∪S)* ≠ R*∪S*</code>.</li>
+<li>Write a regex by splitting the language; <code>Σ*</code> = anything; "divisible by k" = a block of k inside a star.</li>
+<li><b>Regex → NFA:</b> tree bottom-up; union = new start + two ε; concatenation = ε from every accepting state of the left to the start of the right; star = new accepting start + ε loops back.</li>
+<li><b>DFA → regex:</b> add S and T; rip each inside state with <code>R(i,j) ∪ R(i,q) R(q,q)* R(q,j)</code>; the label on S → T is the answer.</li>
+<li>Regex = NFA = DFA (Kleene). Test every answer with one string in, one out.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+automaton('#fa', FA.thompson('a').spec); automaton('#fe', FA.thompson('ε').spec); automaton('#fn', FA.thompson('∅').spec);
+automaton('#fu', FA.thompson('a∪b').spec); automaton('#fc', FA.thompson('ab').spec); automaton('#fs', FA.thompson('a*').spec);
+thompson('#th1', '(ab ∪ a)*');
+thompson('#th2', '(ab*c ∪ ac)*');
+const BIG = FA.thompson('(ab*c ∪ ac)*').spec;
+tryMachine('#try1', BIG, { examples: ['acac', 'abbc', 'ab', 'ca', ''] });
+tryMachine('#try2', FA.thompson('(ab ∪ a)*').spec, { examples: ['aab', 'abab', 'ba', 'aaa', ''] });
+automaton('#fr1', { start: 'i', accept: '', t: 'i -R1-> q; q -R2-> q; q -R3-> j; i -R4-> j', pos: { i: [0, 0], q: [1, 1.1], j: [2, 0] }, down: ['q'] });
+automaton('#fr2', { start: 'i', accept: '', t: 'i -R4∪R1R2*R3-> j', pos: { i: [0, 0], j: [2, 0] } });
+const EV = { start: 'E', accept: 'E', t: 'E -0-> E; E -1-> O; O -0-> O; O -1-> E', pos: { S: [0, 0], E: [1, 0], T: [2, 0], O: [1, 1.1] }, down: ['O'] };
+gnfa('#g1', EV, ['O', 'E']);
+const N11 = { start: 'A', accept: 'A,B', t: 'A -0-> A; A -1-> B; B -0-> A; B -1-> D; D -0,1-> D', pos: { S: [0, 0], A: [1, 0], B: [2, 0], D: [2, 1.1], T: [3, 0] }, down: ['D'] };
+gnfa('#g2', N11, ['D', 'B', 'A']);
+const ONE = { start: 'P', accept: 'Q', t: 'P -0-> P; P -1-> Q; Q -0-> P; Q -1-> Q', pos: { S: [0, 0], P: [1, 0], Q: [2, 0], T: [3, 0] } };
+automaton('#f3', ONE);
+gnfa('#g3', ONE, ['P', 'Q']);
+
+practice('#p1', { id: 'c04-1', src: 'TF Jan 2020 Q4(a) · 10 marks', q: 'Describe in English the language of <code>(1∪ε)(00*1)*0*</code>.',
+  steps: ['What does one copy of <code>00*1</code> look like? How many 0s must come before its 1?', 'So what is true about every 1 that is inside the star?', 'What does the optional leading <code>1∪ε</code> add, and what does the trailing <code>0*</code> add?'],
+  answer: '<p>Each <code>00*1</code> is "one or more 0s, then a 1": a 1 that is <b>preceded by a 0</b>. The optional <code>(1∪ε)</code> allows <b>one</b> extra 1 at the very start, and <code>0*</code> allows trailing 0s. No block ever starts with 1 (apart from that first one), so <b>no two 1s are adjacent</b>.</p><p>Language: <b>all binary strings with no two consecutive 1s</b>. Check: <code>10100</code> is in (the optional <code>1</code>, then the block <code>01</code>, then <code>00</code>); <code>0110</code> is not.</p>' });
+practice('#p2', { id: 'c04-2', src: 'TF Jan 2020 Q3(a)(i)(ii) and TF 2022-23 Q3(c) · 10 + 8 marks', q: 'Evaluate (give the language): (i) <code>∅*∅*∅*∅*</code>; (ii) <code>∅* ∪ {ε}</code>. Then explain in words why the Kleene star of the empty set is {ε}, not ∅.',
+  steps: ['What is <code>∅*</code> alone? Think "zero or more strings taken from ∅".', 'Concatenating languages: you pick one string from each and glue them.'],
+  answer: '<p><b>Why:</b> <code>R*</code> is the set of strings made by gluing <b>zero or more</b> strings of R. The "zero copies" choice is always allowed and glues to the empty string ε. Taking one or more copies of ∅ is impossible (there is nothing to take). So <code>∅* = {ε}</code>.</p><ul><li>(i) <code>∅*∅*∅*∅* = {ε}{ε}{ε}{ε} = {ε}</code>.</li><li>(ii) <code>∅* ∪ {ε} = {ε} ∪ {ε} = {ε}</code>.</li></ul><p>Trap: not ∅. And not "the string ε"; it is the <b>language</b> containing the string ε.</p>' });
+practice('#p3', { id: 'c04-3', src: 'TF 2019-20 Q2(b)(i) · simplify', q: 'Simplify to an equivalent short expression, with reasons: <code>∅* ∪ a* ∪ b* ∪ (a∪b)*</code>.',
+  steps: ['Evaluate <code>∅*</code> first.', 'Is every string of <code>a*</code> also in <code>(a∪b)*</code>?'],
+  answer: '<p><code>∅* = {ε}</code>, so the expression is <code>ε ∪ a* ∪ b* ∪ (a∪b)*</code>. Now: ε ∈ <code>(a∪b)*</code> (zero symbols), every string of only a\'s is in <code>(a∪b)*</code>, every string of only b\'s too. So the union of all four is just the biggest one: <b><code>(a∪b)*</code></b> (all strings over {a, b}).</p>' });
+practice('#p4', { id: 'c04-4', src: 'TF 2019-20 Q4(b) / 2016-17 Q3(b) · regexes from words', q: 'Over {a, b, c} write a regex for strings that contain <b>at least one a and at least one c</b>. Then, over {0,1}, one for binary strings with an <b>even number of 1s</b>.',
+  steps: ['Both a and c must appear, in either order. How many orders are there for "the first of them"?', 'Even 1s: 0s are free; the 1s come in pairs.'],
+  answer: '<p><b>a and c:</b> let <code>Σ = a∪b∪c</code>. Either an a appears before some c, or a c appears before some a (a string with both has at least one of these orders): <code>Σ*aΣ*cΣ* ∪ Σ*cΣ*aΣ*</code>.</p><p><b>Even 1s:</b> <code>0*(10*10*)*</code>. Each block <code>10*10*</code> eats two 1s; zero blocks = zero 1s, which is even.</p><p>Test: <code>bcab</code> yes, <code>bbac</code> yes, <code>aab</code> no (no c). <code>0110</code> yes, <code>0100</code> no.</p>' });
+practice('#p5', { id: 'c04-5', src: 'TF 2021-22 Q2(b) · 10 marks', q: 'Convert <code>(((00)*(11)) ∪ 01)*</code> to an NFA. Draw the final NFA, and say how many states it has.',
+  steps: ['Tree bottom-up: <code>00</code>, <code>(00)*</code>, <code>11</code>, <code>(00)*(11)</code>, <code>01</code>, the union, the outer star.', 'Each symbol machine has 2 states. The two stars and the union add one new state each. Concatenation adds none.'],
+  answer: '<p>Thirteen steps; the last frame is the answer. Count: six symbol machines (0,0,1,1,0,1) = 12 states, plus one new state each for <code>(00)*</code>, the union and the outer star = <b>15 states</b>.</p><div id="p5th"></div><p>Test with <code>0011</code> (accepted: <code>(00)*(11)</code> once), <code>01</code> (accepted), <code>0</code> (rejected), ε (accepted by the outer star).</p><div id="p5try"></div>' });
+practice('#p6', { id: 'c04-6', src: 'Drill · DFA to regex', q: 'A DFA over {a, b} has states X (start) and Y (accepting). X loops on a, X →b→ Y, Y loops on b, Y →a→ X. Convert it to a regex with state ripping (rip X first, then Y). What language is it?',
+  steps: ['Add S and T. S →ε→ X, Y →ε→ T.', 'Rip X: loop <code>a</code>, so <code>R(X,X)* = a*</code>. New S→Y = ε · a* · b. New Y→Y = b ∪ (a · a* · b).', 'Rip Y and read off S → T.'],
+  figs: [{ start: 'X', accept: 'Y', t: 'X -a-> X; X -b-> Y; Y -b-> Y; Y -a-> X', pos: { X: [0, 0], Y: [1, 0] } }],
+  answer: '<p>After ripping X: S →<code>a*b</code>→ Y, loop on Y: <code>b ∪ aa*b</code>. After ripping Y: <b><code>a*b(b ∪ aa*b)*</code></b>.</p><p>Language: strings over {a, b} that <b>end in b</b> (the machine is in Y exactly after reading a b). Check <code>ab</code> and <code>bab</code>: both match; <code>ba</code> does not. (A simpler equal answer is <code>(a∪b)*b</code>. Both are fine.)</p>' });
+practice('#p7', { id: 'c04-7', src: 'TF 2007-08 Q4(c) and TF 2012-13 Q8(b) · 10 and 12 marks', q: '(a) Regular expressions define exactly the same languages as finite automata. Why do we still need regexes? (b) State the theorem and the outline of its proof (a language is regular iff it is described by a regex).',
+  steps: ['(a) Think what each form is good at: describing vs running.', '(b) Two directions. Which construction handles each?'],
+  answer: '<p><b>(a)</b> A regex is a short written <b>description</b> that a person can type, read and search with. An automaton is a machine you can <b>run</b>. Since each converts to the other, you describe with regexes and execute with automata.</p><p><b>(b) Kleene\'s theorem.</b> A language is regular iff some regex describes it.</p><ul><li><b>Regex → NFA</b> (induction on the regex): atoms <code>a</code>, <code>ε</code>, <code>∅</code> have small NFAs; if R and S have NFAs then so do <code>R∪S</code>, <code>RS</code>, <code>R*</code> (closure constructions: Thompson).</li><li><b>DFA → regex</b>: turn the DFA into a GNFA with start S and accept T. Ripping a state q replaces the paths through q by one arrow <code>R(i,q)R(q,q)*R(q,j)</code> united with <code>R(i,j)</code>, so the language does not change. Repeat until only S → T is left; its label is the regex.</li></ul>' });
+tryMachine('#p5try', FA.thompson('(((00)*(11)) ∪ 01)*').spec, { examples: ['0011', '01', '0', '', '000011'] });
+thompson('#p5th', '(((00)*(11)) ∪ 01)*');
+</script>
+</body>
+</html>

@@ -10,8 +10,7 @@ const BOOK = {
     { title: "Part I \u00b7 Regular languages", chapters: [
       ["ch/01-languages-and-the-three-questions.html", "Languages and the three questions of the theory", "Sipser 0"],
       ["ch/02-dfa-design.html", "DFA design: states as memory", "1.1"],
-      ["ch/03-nfa-design-and-nfa-to.html", "NFA design and NFA to DFA", "1.2"] ] },
-    { title: "Part I \u00b7 Regular languages (coming)", soon: true, chapters: [
+      ["ch/03-nfa-design-and-nfa-to.html", "NFA design and NFA to DFA", "1.2"],
       ["ch/04-regular-expressions-both-ways.html", "Regular expressions both ways", "1.3"],
       ["ch/05-closure-properties-and-their-proofs.html", "Closure properties and their proofs", "1.1\u20131.3"],
       ["ch/06-pumping-lemma-for-regular-languages.html", "Pumping lemma for regular languages", "1.4"] ] },
