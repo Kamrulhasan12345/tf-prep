@@ -1,7 +1,7 @@
 #!/bin/bash
-# Usage: math/tools/check.sh math/vc/06-green.html ...   (needs `python3 -m http.server 8000` at the repo root)
+# Usage: 2-1/math/tools/check.sh 2-1/math/vc/06-green.html ...   (needs `python3 -m http.server 8000` at the repo root)
 # Checks: inline JS parses, every solve()/worked() card renders, no KaTeX errors, no absolute links.
-cd "$(dirname "$0")/../.." || exit 1
+cd "$(dirname "$0")/../../.." || exit 1
 tmp=$(mktemp -d); rc=0
 for f in "$@"; do
   f=${f#./}; awk '/<script>$/{on=1;next} /<\/script>/{on=0} on' "$f" > "$tmp/x.js"

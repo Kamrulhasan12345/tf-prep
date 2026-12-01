@@ -2,24 +2,29 @@
 
 Term-final study notes, published as a static site on GitHub Pages. No build step: every file is served as-is.
 
+Current term: **Level 2 Term 2** (term finals around May–June 2027).
+
 | Subject | Folder | Course |
 |---|---|---|
-| Database Management Systems | [`dbms/`](dbms/) | CSE215 |
-| Electronic Circuits | [`eee/`](eee/) | EEE263 |
-| Data Structures and Algorithms II | [`dsa2/`](dsa2/) | CSE207 |
-| Digital Logic Design | [`dld/`](dld/) | CSE205 |
-| Advanced Calculus | [`math/`](math/) | MATH241 |
+| Computer Architecture | [`2-2/ca/`](2-2/ca/) | CSE209 |
+| Theory of Computation | [`2-2/toc/`](2-2/toc/) | CSE211 |
+| Software Engineering | [`2-2/swe/`](2-2/swe/) | CSE213 |
+| Signals and Linear Systems | [`2-2/sig/`](2-2/sig/) | CSE219 |
+| Probability and Statistics | [`2-2/stat/`](2-2/stat/) | MATH243 |
+
+Finished: [`2-1/`](2-1/) (DBMS CSE215, Electronic Circuits EEE263, DSA II CSE207, DLD CSE205, Advanced Calculus MATH241).
 
 ## Layout
 
 ```
 tf-prep/
-├── index.html          # landing page: one card per subject
+├── index.html          # landing page: current-term cards + links to finished terms
 ├── .nojekyll           # tells GitHub Pages to serve files untouched
-├── <subject>/          # one self-contained book per subject
-│   ├── index.html      # the subject's home page
-│   ├── assets/         # shared CSS/JS for that subject
-│   └── <chapter dirs>/ # lecture folders with chapter .html files
+├── 2-1/, 2-2/          # one folder per term (2-1 has its own index.html)
+│   └── <subject>/      # one self-contained book per subject
+│       ├── index.html  # the subject's home page
+│       ├── assets/     # CSS/JS for that subject
+│       └── <chapter dirs>/
 └── docs/               # how to add and publish content
 ```
 

@@ -1,7 +1,7 @@
 // node dld/tools/check_practice.js — every practice generator must accept the engine's own answer and reject a wrong one.
 global.L = require('../assets/logic.js');
 global.document = { addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
-global.location = { pathname: '/dld/x.html' }; global.$ = () => null;
+global.location = { pathname: '/2-1/dld/x.html' }; global.$ = () => null;
 const src = require('fs').readFileSync(__dirname + '/../assets/dld.js', 'utf8');
 const G = new Function(src + '; return { GEN, mkRng };')();
 const { GEN, mkRng } = G;
