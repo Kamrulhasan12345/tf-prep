@@ -6,30 +6,28 @@ const BOOK = {
   parts: [
     { group: 'Start here' },
     { title: 'Course', chapters: [['index.html', 'Course map and past questions', 'start']] },
-    { group: 'KKS sir · Section A (Q1-Q4a)' },
-    { title: 'Probability basics', soon: true, chapters: [
-      ['prob/01-events-counting-odds.html', 'Events, counting, odds, laws of probability', 'L2-4'],
-      ['prob/02-conditional-total-bayes.html', 'Conditional probability, total probability, Bayes', 'L5'] ] },
-    { title: 'Random variables', soon: true, chapters: [
-      ['prob/03-pmf-pdf-cdf.html', 'PMF, PDF, CDF (find k, probabilities)', 'L6-7'],
-      ['prob/04-joint-marginal-conditional.html', 'Joint, marginal, conditional, independence', 'L8'],
-      ['prob/05-expectation-chebyshev.html', 'Expectation, variance, covariance, Chebyshev', 'L9'] ] },
-    { title: 'Named distributions', soon: true, chapters: [
-      ['prob/06-binomial-poisson.html', 'Binomial, Poisson, hypergeometric, multinomial', 'L10-11'],
-      ['prob/07-normal-exponential.html', 'Normal and exponential', 'L12'] ] },
-    { group: 'KKS sir · Section B (Q6b-Q8)' },
-    { title: 'Inference', soon: true, chapters: [
-      ['infer/08-sampling-clt.html', 'Sampling distributions, CLT, t, chi-square, F', 'L13+'],
-      ['infer/09-hypothesis-z-t-ci.html', 'Hypothesis testing: concepts, z-test, t-test, CI', 'L13-20'],
-      ['infer/10-proportions-chisquare.html', 'Proportion tests and chi-square tests', 'L13-20'],
-      ['infer/11-anova.html', 'One-way and two-way ANOVA', 'L8 stat'] ] },
-    { group: 'Nahid sir · Section A (Q4b-c) and Section B (Q5-Q6a)' },
-    { title: 'Descriptive statistics', soon: true, chapters: [
-      ['stat/12-data-and-graphs.html', 'Data, sampling, frequency tables, stem-and-leaf, histogram, ogive, scatter', 'S1, S5-6'],
-      ['stat/13-central-tendency-dispersion.html', 'Mean, median, mode, s.d., variance, CV', 'S2-3'],
-      ['stat/14-moments-skewness-kurtosis.html', 'Moments, skewness, kurtosis', 'S4'] ] },
-    { title: 'Relationships', soon: true, chapters: [
-      ['stat/15-correlation-regression.html', 'Correlation, rank correlation, regression, R squared', 'S7'] ] },
+    { group: 'The book' },
+    { title: "Part I \u00b7 Describing data", soon: true, chapters: [
+      ["ch/01-data-sampling-tables-and-graphs.html", "Data, sampling, tables and graphs", "descriptive"],
+      ["ch/02-mean-median-mode-s-d.html", "Mean, median, mode, s.d., variance, CV", "descriptive"],
+      ["ch/03-moments-skewness-kurtosis.html", "Moments, skewness, kurtosis", "descriptive"] ] },
+    { title: "Part II \u00b7 Probability", soon: true, chapters: [
+      ["ch/04-events-counting-odds-laws-of.html", "Events, counting, odds, laws of probability", "probability"],
+      ["ch/05-conditional-probability-total-probability-bayes.html", "Conditional probability, total probability, Bayes", "probability"] ] },
+    { title: "Part III \u00b7 Random variables", soon: true, chapters: [
+      ["ch/06-pmf-pdf-cdf.html", "PMF, PDF, CDF: find k, find probabilities", "random vars"],
+      ["ch/07-joint-marginal-conditional-independence.html", "Joint, marginal, conditional, independence", "random vars"],
+      ["ch/08-expectation-variance-covariance-chebyshev.html", "Expectation, variance, covariance, Chebyshev", "random vars"] ] },
+    { title: "Part IV \u00b7 Named distributions", soon: true, chapters: [
+      ["ch/09-binomial-poisson-hypergeometric-multinomial.html", "Binomial, Poisson, hypergeometric, multinomial", "discrete"],
+      ["ch/10-normal-and-exponential.html", "Normal and exponential", "continuous"] ] },
+    { title: "Part V \u00b7 Inference", soon: true, chapters: [
+      ["ch/11-sampling-distributions-clt-t-chi.html", "Sampling distributions, CLT, t, chi-square, F", "inference"],
+      ["ch/12-hypothesis-testing.html", "Hypothesis testing: z-test, t-test, confidence intervals", "inference"],
+      ["ch/13-proportion-tests-and-chi-square.html", "Proportion tests and chi-square tests", "inference"],
+      ["ch/14-one-way-and-two-way.html", "One-way and two-way ANOVA", "inference"] ] },
+    { title: "Part VI \u00b7 Relationships", soon: true, chapters: [
+      ["ch/15-correlation-rank-correlation-regression-r.html", "Correlation, rank correlation, regression, R squared", "regression"] ] },
   ],
 };
 const $ = s => document.querySelector(s);

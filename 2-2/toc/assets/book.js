@@ -6,33 +6,27 @@ const BOOK = {
   parts: [
     { group: 'Start here' },
     { title: 'Course', chapters: [['index.html', 'Course map and past questions', 'start']] },
-    { group: 'Hakim sir · regular languages and CFGs (Section A 2022-24, B 2024-25)' },
-    { title: 'Warm-up', soon: true, chapters: [
-      ['hakim/01-languages-and-short-answers.html', 'Languages, three areas, short theory answers', 'L1-2'] ] },
-    { title: 'Finite automata', soon: true, chapters: [
-      ['hakim/02-dfa-design.html', 'DFA design: states as memory', 'L3'],
-      ['hakim/03-nfa-design-conversion.html', 'NFA design and NFA to DFA', 'L4'] ] },
-    { title: 'Regular expressions and closure', soon: true, chapters: [
-      ['hakim/04-regular-expressions.html', 'Regular expressions both ways (Thompson, GNFA)', 'L5'],
-      ['hakim/05-closure-proofs.html', 'Closure properties and their proofs', 'L5'] ] },
-    { title: 'Non-regular', soon: true, chapters: [
-      ['hakim/06-pumping-lemma-regular.html', 'Pumping lemma for regular languages', 'L6'] ] },
-    { title: 'Context-free grammars', soon: true, chapters: [
-      ['hakim/07-cfg-ambiguity.html', 'CFG design, parse trees, ambiguity', 'L7'],
-      ['hakim/08-pumping-lemma-cfl.html', 'Pumping lemma for CFLs', 'L7'] ] },
-    { group: 'Atif sir · PDA, TM, decidability, complexity (Section B 2022-24, A 2024-25)' },
-    { title: 'Grammars and PDAs', soon: true, chapters: [
-      ['atif/01-cnf-and-cyk.html', 'Simplify to CNF, run CYK', 'L2'],
-      ['atif/02-pda-design.html', 'PDA design patterns', 'L3, Hakim L8'],
-      ['atif/03-cfg-pda-dpda.html', 'CFG to PDA, PDA to CFG, DPDA', 'L3'] ] },
-    { title: 'Turing machines', soon: true, chapters: [
-      ['atif/04-tm-design.html', 'Turing machine design (binary operations)', 'L4'],
-      ['atif/05-tm-models-and-encoding.html', 'TM variants, simulation, encoding', 'L5-6'] ] },
-    { title: 'Decidability', soon: true, chapters: [
-      ['atif/06-decidability-halting.html', 'RE, recursive, diagonalization, halting', 'L7'] ] },
-    { title: 'Complexity', soon: true, chapters: [
-      ['atif/07-np-and-cook.html', 'P, NP, NP-complete, Cook\'s theorem', 'L8'],
-      ['atif/08-space-complexity.html', 'PSPACE, NPSPACE, Savitch', 'L9'] ] },
+    { group: 'The book' },
+    { title: "Part I \u00b7 Regular languages", soon: true, chapters: [
+      ["ch/01-languages-and-the-three-questions.html", "Languages and the three questions of the theory", "Sipser 0"],
+      ["ch/02-dfa-design.html", "DFA design: states as memory", "1.1"],
+      ["ch/03-nfa-design-and-nfa-to.html", "NFA design and NFA to DFA", "1.2"],
+      ["ch/04-regular-expressions-both-ways.html", "Regular expressions both ways", "1.3"],
+      ["ch/05-closure-properties-and-their-proofs.html", "Closure properties and their proofs", "1.1\u20131.3"],
+      ["ch/06-pumping-lemma-for-regular-languages.html", "Pumping lemma for regular languages", "1.4"] ] },
+    { title: "Part II \u00b7 Context-free languages", soon: true, chapters: [
+      ["ch/07-cfg-design-parse-trees-ambiguity.html", "CFG design, parse trees, ambiguity", "2.1"],
+      ["ch/08-chomsky-normal-form-and-cyk.html", "Chomsky normal form and CYK", "2.1"],
+      ["ch/09-pda-design-patterns.html", "PDA design patterns", "2.2"],
+      ["ch/10-cfg-to-pda-pda-to.html", "CFG to PDA, PDA to CFG, DPDA", "2.2, 2.4"],
+      ["ch/11-pumping-lemma-for-cfls.html", "Pumping lemma for CFLs", "2.3"] ] },
+    { title: "Part III \u00b7 Computability", soon: true, chapters: [
+      ["ch/12-turing-machine-design-binary-operations.html", "Turing machine design (binary operations)", "3.1"],
+      ["ch/13-tm-variants-simulation-encoding.html", "TM variants, simulation, encoding", "3.2\u20133.3"],
+      ["ch/14-decidability.html", "Decidability: RE, recursive, diagonalization, halting", "4"] ] },
+    { title: "Part IV \u00b7 Complexity", soon: true, chapters: [
+      ["ch/15-p-np-np-complete-cook.html", "P, NP, NP-complete, Cook's theorem", "7"],
+      ["ch/16-pspace-npspace-savitch.html", "PSPACE, NPSPACE, Savitch", "8"] ] },
   ],
 };
 const $ = s => document.querySelector(s);

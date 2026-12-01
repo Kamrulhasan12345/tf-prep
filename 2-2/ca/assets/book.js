@@ -6,31 +6,29 @@ const BOOK = {
   parts: [
     { group: 'Start here' },
     { title: 'Course', chapters: [['index.html', 'Course map and past questions', 'start']] },
-    { group: 'Tushar sir (ART) · Section B' },
-    { title: 'Performance', soon: true, chapters: [
-      ['perf/01-cpu-time-cpi-amdahl.html', 'CPU time, CPI and Amdahl', 'Ch1'] ] },
-    { title: 'MIPS programs', soon: true, chapters: [
-      ['mips/01-c-to-mips-cookbook.html', 'C to MIPS: if, loops, arrays', 'Ch2 1-35'],
-      ['mips/02-procedures-recursion-stack.html', 'Procedures, recursion and the stack', 'Ch2 36-49'],
-      ['mips/03-machine-code-and-addressing.html', 'Machine code, 32-bit constants, addressing modes', 'Ch2 19-28, 50-55'],
-      ['mips/04-linking-pseudo-sync.html', 'Pseudoinstructions, linking, JIT, ll/sc', 'Ch2 56-65'] ] },
-    { title: 'Arithmetic', soon: true, chapters: [
-      ['arith/01-alu-design.html', 'ALU design: X, Y, Z equations and flags', 'ALU'],
-      ['arith/02-multiplication.html', 'Integer multiplication hardware', 'Ch3 3-8'],
-      ['arith/03-ieee754-fp-addition.html', 'IEEE 754 and floating-point addition', 'Ch3 9-22'] ] },
-    { group: 'Rifat sir (RS) · Section A' },
-    { title: 'Datapath', soon: true, chapters: [
-      ['datapath/01-single-cycle-datapath.html', 'Single-cycle datapath and control', 'Ch4 P1'] ] },
-    { title: 'Pipelining', soon: true, chapters: [
-      ['pipeline/01-pipeline-and-cycle-counting.html', 'Pipeline stages, hazards, cycle counting', 'Ch4 P2 1-32'],
-      ['pipeline/02-forwarding-and-load-use.html', 'Forwarding unit and load-use detection', 'Ch4 P2 33-76'],
-      ['pipeline/03-branches-and-dual-issue.html', 'Branch hazards, prediction, dual issue', 'Ch4 P2 77-103'] ] },
-    { title: 'Memory hierarchy', soon: true, chapters: [
-      ['memory/01-cache-basics-and-numericals.html', 'Caches: fields, block size, CPI, AMAT, multilevel', 'Ch5 17-37, 46-49'],
-      ['memory/02-associativity-and-simulation.html', 'Associative caches and hit/miss simulation', 'Ch5 38-45'],
-      ['memory/03-virtual-memory-tlb-disk.html', 'Page table, TLB, disk', 'Ch5 13-16, 56-72'] ] },
-    { title: 'GPU', soon: true, chapters: [
-      ['gpu/01-gpu-and-coherence.html', 'GPU, CUDA and cache coherence (memorise)', 'GPU, Ch5 80-86'] ] },
+    { group: 'The book' },
+    { title: "Part I \u00b7 Performance", soon: true, chapters: [
+      ["ch/01-cpu-time-cpi-and-amdahl.html", "CPU time, CPI and Amdahl's law", "P&H Ch1"] ] },
+    { title: "Part II \u00b7 Instructions: the MIPS language", soon: true, chapters: [
+      ["ch/02-c-to-mips.html", "C to MIPS: if, loops, arrays", "Ch2"],
+      ["ch/03-procedures-recursion-and-the-stack.html", "Procedures, recursion and the stack", "Ch2"],
+      ["ch/04-machine-code-32-bit-constants.html", "Machine code, 32-bit constants, addressing modes", "Ch2"],
+      ["ch/05-pseudoinstructions-linking-jit-ll-sc.html", "Pseudoinstructions, linking, JIT, ll/sc", "Ch2"] ] },
+    { title: "Part III \u00b7 Arithmetic", soon: true, chapters: [
+      ["ch/06-alu-design.html", "ALU design: equations and flags", "Ch3 / App B"],
+      ["ch/07-integer-multiplication-hardware.html", "Integer multiplication hardware", "Ch3"],
+      ["ch/08-ieee-754-and-floating-point.html", "IEEE 754 and floating-point addition", "Ch3"] ] },
+    { title: "Part IV \u00b7 The processor", soon: true, chapters: [
+      ["ch/09-single-cycle-datapath-and-control.html", "Single-cycle datapath and control", "Ch4"],
+      ["ch/10-pipelining.html", "Pipelining: stages, hazards, cycle counting", "Ch4"],
+      ["ch/11-forwarding-and-load-use-detection.html", "Forwarding and load-use detection", "Ch4"],
+      ["ch/12-branch-hazards-prediction-dual-issue.html", "Branch hazards, prediction, dual issue", "Ch4"] ] },
+    { title: "Part V \u00b7 Memory hierarchy", soon: true, chapters: [
+      ["ch/13-caches.html", "Caches: fields, block size, CPI, AMAT, multilevel", "Ch5"],
+      ["ch/14-associative-caches-and-hit-miss.html", "Associative caches and hit/miss simulation", "Ch5"],
+      ["ch/15-virtual-memory.html", "Virtual memory: page table, TLB, disk", "Ch5"] ] },
+    { title: "Part VI \u00b7 Parallel hardware", soon: true, chapters: [
+      ["ch/16-gpu-cuda-and-cache-coherence.html", "GPU, CUDA and cache coherence", "Ch5\u20136, App C"] ] },
   ],
 };
 const $ = s => document.querySelector(s);

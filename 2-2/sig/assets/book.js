@@ -6,30 +6,28 @@ const BOOK = {
   parts: [
     { group: 'Start here' },
     { title: 'Course', chapters: [['index.html', 'Course map and past questions', 'start']] },
-    { group: 'Anik Saha sir · half of the TF (Section A or B)' },
-    { title: 'Signals', soon: true, chapters: [
-      ['anik/01-signals-energy-power-transforms.html', 'Signals: energy, power, shift, reverse, scale', 'L1'],
-      ['anik/02-even-odd-periodicity.html', 'Even-odd decomposition and periodicity', 'L1-2'],
-      ['anik/03-step-impulse-sifting.html', 'Step, impulse, sifting, exponentials', 'L2'] ] },
-    { title: 'LTI systems', soon: true, chapters: [
-      ['anik/04-lti-convolution.html', 'LTI systems and convolution (DT and CT)', 'L3-4'],
-      ['anik/05-causality-stability.html', 'Causality and stability of impulse responses', 'L4'] ] },
-    { title: 'Fourier', soon: true, chapters: [
-      ['anik/06-fourier-series.html', 'Fourier series: coefficients, square wave, ramp', 'L5'],
-      ['anik/07-fourier-series-properties.html', 'Fourier series properties, impulse trains, derivatives', 'L6'],
-      ['anik/08-fourier-transform.html', 'Fourier transform: pairs, properties, Parseval', 'L7'] ] },
-    { group: 'Ashrafur sir (ARK) · other half of the TF' },
-    { title: 'DFT and FFT', soon: true, chapters: [
-      ['ark/09-dtft-dft.html', 'DTFT, DFT, bins and Hz, zero padding', 'L1'],
-      ['ark/10-fft-dit-dif.html', 'FFT: DIT, DIF, butterflies, complexity', 'L2'],
-      ['ark/11-dft-properties-circular.html', 'DFT properties, circular convolution and correlation', 'L3'],
-      ['ark/12-advanced-fft.html', 'Bailey 2D, Bluestein, fast convolution', 'L4'] ] },
-    { title: 'Sampling', soon: true, chapters: [
-      ['ark/13-sampling-reconstruction.html', 'Sampling, aliasing, ideal LPF, ZOH, FOH', 'L5'] ] },
-    { title: 'Laplace and z', soon: true, chapters: [
-      ['ark/14-laplace-roc-inversion.html', 'Laplace transform, ROC, inversion', 'L6'],
-      ['ark/15-laplace-properties-systems.html', 'Laplace properties, ODEs, system function', 'L7'],
-      ['ark/16-z-transform.html', 'z-transform, ROC, inversion, difference equations', 'L8'] ] },
+    { group: 'The book' },
+    { title: "Part I \u00b7 Signals and systems", soon: true, chapters: [
+      ["ch/01-signals.html", "Signals: energy, power, shift, reverse, scale", "O&W 1"],
+      ["ch/02-even-odd-decomposition-and-periodicity.html", "Even-odd decomposition and periodicity", "1"],
+      ["ch/03-step-impulse-sifting-exponentials.html", "Step, impulse, sifting, exponentials", "1"],
+      ["ch/04-lti-systems-and-convolution-dt.html", "LTI systems and convolution (DT and CT)", "2"],
+      ["ch/05-causality-and-stability.html", "Causality and stability", "2"] ] },
+    { title: "Part II \u00b7 Fourier analysis", soon: true, chapters: [
+      ["ch/06-fourier-series.html", "Fourier series: coefficients, square wave, ramp", "3"],
+      ["ch/07-fourier-series-properties-impulse-trains.html", "Fourier series properties, impulse trains", "3"],
+      ["ch/08-fourier-transform.html", "Fourier transform: pairs, properties, Parseval", "4"] ] },
+    { title: "Part III \u00b7 DFT and FFT", soon: true, chapters: [
+      ["ch/09-dtft-dft-bins-and-hz.html", "DTFT, DFT, bins and Hz, zero padding", "5, Tan 4"],
+      ["ch/10-fft.html", "FFT: DIT, DIF, butterflies, complexity", "Tan 4"],
+      ["ch/11-dft-properties-circular-convolution-and.html", "DFT properties, circular convolution and correlation", "Tan 4"],
+      ["ch/12-advanced-fft.html", "Advanced FFT: Bailey 2D, Bluestein, fast convolution", "extra"] ] },
+    { title: "Part IV \u00b7 Sampling", soon: true, chapters: [
+      ["ch/13-sampling-aliasing-ideal-lpf-zoh.html", "Sampling, aliasing, ideal LPF, ZOH, FOH", "7"] ] },
+    { title: "Part V \u00b7 Laplace and z-transforms", soon: true, chapters: [
+      ["ch/14-laplace-transform-roc-inversion.html", "Laplace transform, ROC, inversion", "9"],
+      ["ch/15-laplace-properties-odes-system-function.html", "Laplace properties, ODEs, system function", "9"],
+      ["ch/16-z-transform-roc-inversion-difference.html", "z-transform, ROC, inversion, difference equations", "10"] ] },
   ],
 };
 const $ = s => document.querySelector(s);

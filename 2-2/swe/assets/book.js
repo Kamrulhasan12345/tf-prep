@@ -6,30 +6,28 @@ const BOOK = {
   parts: [
     { group: 'Start here' },
     { title: 'Course', chapters: [['index.html', 'Course map and past questions', 'start']] },
-    { group: 'Anindya Iqbal sir · principles, creational, diagrams, testing' },
-    { title: 'Principles and creational patterns', soon: true, chapters: [
-      ['design/01-solid-principles.html', 'SOLID and design principles: spot the violation', 'L1'],
-      ['design/02-creational-patterns.html', 'Creational patterns: Factory Method, Abstract Factory, Singleton, Builder', 'L2–3'] ] },
-    { title: 'UML and BPMN diagrams', soon: true, chapters: [
-      ['uml/01-class-diagram.html', 'Class diagrams and ERD to class', 'L4–6'],
-      ['uml/02-use-case-and-bpmn.html', 'Use case and BPMN diagrams', 'L14–15'],
-      ['uml/03-sequence-collaboration.html', 'Sequence and collaboration diagrams', 'L8–10'],
-      ['uml/04-state-diagram.html', 'State diagrams', 'L7'] ] },
-    { title: 'Testing', soon: true, chapters: [
-      ['testing/01-testing-types-and-plans.html', 'Testing types: black and white box, integration, load, stress', 'L11'],
-      ['testing/02-ep-bva-coverage.html', 'Equivalence partitioning, boundary values, coverage', 'L12–13'] ] },
-    { group: 'Israt ma\u2019am · patterns, process, code quality' },
-    { title: 'Structural and behavioral patterns', soon: true, chapters: [
-      ['patterns/01-structural.html', 'Structural: Decorator, Composite, Adapter, Bridge', 'IJ 1, 3'],
-      ['patterns/02-behavioral.html', 'Behavioral: Strategy, Template Method, Observer, Mediator, State', 'IJ 2, 3'],
-      ['patterns/03-choosing-and-combining.html', 'Choosing and combining patterns', 'IJ 1–3'] ] },
-    { title: 'Process and requirements', soon: true, chapters: [
-      ['process/01-process-models-agile.html', 'Process models and agile (waterfall to Kanban)', 'IJ 4'],
-      ['process/02-requirements-nfrs.html', 'Requirements analysis, elicitation and NFRs', 'IJ 9'] ] },
-    { title: 'Code quality and ethics', soon: true, chapters: [
-      ['quality/01-unit-testing-code-review.html', 'Unit testing, JUnit, TDD and code review', 'IJ 5–6'],
-      ['quality/02-refactoring-smells.html', 'Code smells and refactoring', 'IJ 7'],
-      ['quality/03-ethics.html', 'Software ethics cases', 'IJ 8'] ] },
+    { group: 'The book' },
+    { title: "Part I \u00b7 Process and requirements", soon: true, chapters: [
+      ["ch/01-process-models-and-agile.html", "Process models and agile", "process"],
+      ["ch/02-requirements-elicitation-and-nfrs.html", "Requirements, elicitation and NFRs", "requirements"] ] },
+    { title: "Part II \u00b7 Modelling with UML and BPMN", soon: true, chapters: [
+      ["ch/03-class-diagrams-and-erd-to.html", "Class diagrams and ERD to class", "UML"],
+      ["ch/04-use-case-and-bpmn-diagrams.html", "Use case and BPMN diagrams", "UML, BPMN"],
+      ["ch/05-sequence-and-collaboration-diagrams.html", "Sequence and collaboration diagrams", "UML"],
+      ["ch/06-state-diagrams.html", "State diagrams", "UML"] ] },
+    { title: "Part III \u00b7 Design", soon: true, chapters: [
+      ["ch/07-solid-and-design-principles.html", "SOLID and design principles: spot the violation", "principles"],
+      ["ch/08-creational-patterns.html", "Creational patterns: Factory Method, Abstract Factory, Singleton, Builder", "GoF"],
+      ["ch/09-structural-patterns.html", "Structural patterns: Decorator, Composite, Adapter, Bridge", "GoF"],
+      ["ch/10-behavioral-patterns.html", "Behavioral patterns: Strategy, Template Method, Observer, Mediator, State", "GoF"],
+      ["ch/11-choosing-and-combining-patterns.html", "Choosing and combining patterns", "GoF"] ] },
+    { title: "Part IV \u00b7 Testing and code quality", soon: true, chapters: [
+      ["ch/12-testing-types.html", "Testing types: black and white box, integration, load, stress", "testing"],
+      ["ch/13-equivalence-partitioning-boundary-values-coverage.html", "Equivalence partitioning, boundary values, coverage", "testing"],
+      ["ch/14-unit-testing-junit-tdd-and.html", "Unit testing, JUnit, TDD and code review", "testing"],
+      ["ch/15-code-smells-and-refactoring.html", "Code smells and refactoring", "refactoring"] ] },
+    { title: "Part V \u00b7 Professional practice", soon: true, chapters: [
+      ["ch/16-software-ethics-cases.html", "Software ethics cases", "ethics"] ] },
   ],
 };
 const $ = s => document.querySelector(s);
