@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decidability: RE, recursive, diagonalization, halting · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part III · Computability</div>
+<h1>Decidability: RE, recursive, diagonalization, halting</h1>
+<p class="lede">Some questions no program can ever answer, however clever and however much time it gets. This chapter shows why, in the form the past papers ask: the definitions, the diagonal language, the halting problem, and how a reduction transfers "impossible" from one problem to another.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li>On an input, a TM <b>accepts</b>, <b>rejects</b> or <b>loops</b>. A <b>decider</b> never loops. L is <b>recursive (decidable)</b> if a decider accepts exactly L; <b>RE (recognisable)</b> if some TM accepts exactly L (it may loop on non-members).</li>
+<li>Recursive ⊂ RE ⊂ all languages. <b>L and its complement both RE ⇒ L recursive.</b> So an RE-but-not-recursive language has a non-RE complement.</li>
+<li><b>Counting:</b> TMs are countable, languages are not. So some languages are not even RE.</li>
+<li><b>Diagonal language</b> L<sub>d</sub> = { wᵢ : Mᵢ does not accept wᵢ } is <b>not RE</b>: it differs from every machine on its own diagonal.</li>
+<li><b>Universal language</b> L<sub>u</sub> = A<sub>TM</sub> = { ⟨M, w⟩ : M accepts w } and the <b>halting problem</b> HALT = { ⟨M, w⟩ : M halts on w } are <b>RE but not recursive</b>.</li>
+<li><b>Reduction:</b> to show Q undecidable, show that a decider for Q would give a decider for a problem P already known undecidable. The direction matters.</li>
+</ol></div>
+
+<h2>1. A story: the bug-finder that cannot exist</h2>
+<p>A company wants a tool <b>Checker</b>. You give it any program and an input; it answers "this will finish" or "this will run forever", always, and never wrongly. It would end infinite loops for ever. Why can it not be built?</p>
+<p>Imagine it exists. Write a nasty program <b>Nasty</b>: it asks Checker "what will <i>I</i> do when run on my own text?" and then does the <b>opposite</b>. If Checker says "it will finish", Nasty runs forever. If Checker says "forever", Nasty stops at once. Whatever Checker answers about Nasty, it is wrong. So Checker cannot exist. That is the whole halting problem; the rest of the chapter makes it precise.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: three outcomes</h3>
+<p>Run a TM M on input w. Either it <b>accepts</b> (halts in an accepting state), or it <b>rejects</b> (halts otherwise), or it <b>loops</b> (never halts). <b>L(M)</b> is the set of strings that M accepts. Rejecting and looping are both "not accepted", but only looping cannot be detected from outside: you never know whether to keep waiting.</p>
+<h3>Idea 2: recognise or decide</h3>
+<div class="def"><dl><dt>RE (Turing-recognisable)</dt><dd>L = L(M) for some TM M. On w ∈ L, M accepts. On w ∉ L, M rejects <b>or loops</b>.</dd>
+<dt>Recursive (decidable)</dt><dd>L = L(M) for some TM M that <b>halts on every input</b>: accepts members, rejects non-members. M is a <b>decider</b>.</dd>
+<dt>Undecidable</dt><dd>Not recursive. It may still be RE (A<sub>TM</sub>, HALT) or not even RE (L<sub>d</sub>).</dd></dl></div>
+<p>HMU says "recursively enumerable" (RE) and "recursive"; Sipser says "Turing-recognisable" and "decidable". Same notions.</p>
+<p>Nesting, from small to big: regular ⊂ context-free ⊂ <b>recursive</b> ⊂ <b>RE</b> ⊂ all languages. Examples: <code>0*1*</code>, <code>{0ⁿ1ⁿ}</code>, <code>{aⁿbⁿcⁿ}</code> (recursive, not context-free), A<sub>TM</sub> (RE, not recursive), L<sub>d</sub> (not RE).</p>
+<h3>Idea 3: closure facts</h3>
+<ul><li><b>Complement of a recursive language is recursive:</b> run the decider, swap accept and reject.</li>
+<li><b>Union and intersection of RE languages are RE.</b> (Run both machines, alternating steps; for the union accept if either accepts.)</li>
+<li><b>L and L̄ both RE ⇒ L recursive.</b> Run recognisers M₁ for L and M₂ for L̄ <b>in parallel</b>, one step each in turn. Every w is in exactly one, so exactly one halts and accepts: accept if M₁ does, reject if M₂ does. Parallel, not one after the other: M₁ may loop forever on w ∉ L.</li>
+<li><b>So:</b> if L is RE but not recursive, then L̄ is <b>not RE</b>.</li></ul>
+<h3>Idea 4: counting beats the machines</h3>
+<p>A set is <b>countable</b> if its members can be listed first, second, third, … Two facts:</p>
+<ol><li><b>TMs are countable.</b> Each has a binary code (chapter 13); list the codes in order.</li>
+<li><b>Languages are not.</b> A language over {0, 1} is an infinite 0/1 sequence (position i says whether wᵢ is in it). Suppose all such sequences were listed s₁, s₂, …. Build t by flipping the diagonal: t's i-th entry is the opposite of sᵢ's i-th entry. Then t differs from every sᵢ in position i, so t is missing from the list. Contradiction: <b>the infinite binary sequences are uncountable</b>.</li></ol>
+<p>Countably many machines, uncountably many languages: <b>some language is recognised by no machine</b>. That proof does not name one. The next idea does.</p>
+<h3>Idea 5: the diagonal language L<sub>d</sub></h3>
+<p>Let M₁, M₂, … be all TMs and w₁, w₂, … all binary strings (chapter 13). Build a table: row i, column j holds 1 if Mᵢ accepts wⱼ. <b>Row i is the language L(Mᵢ).</b> Click cells to change the table: the bottom row, the diagonal flipped, never equals any row.</p>
+<div id="dg"></div>
+<div class="def"><dl><dt>Diagonal language</dt><dd><b>L<sub>d</sub> = { wᵢ : wᵢ ∉ L(Mᵢ) }</b>: the strings that are <i>not</i> accepted by the machine whose code they are.</dd></dl></div>
+<p><b>L<sub>d</sub> is not RE.</b> Suppose L<sub>d</sub> = L(Mₖ) for some k. Ask: is wₖ ∈ L<sub>d</sub>? If yes, by the definition of L<sub>d</sub>, wₖ ∉ L(Mₖ) = L<sub>d</sub>: contradiction. If no, then wₖ ∈ L(Mₖ) = L<sub>d</sub>: contradiction. So no Mₖ exists.</p>
+<h3>Idea 6: the universal language and halting</h3>
+<div class="def"><dl><dt>Universal language</dt><dd><b>L<sub>u</sub> = A<sub>TM</sub> = { ⟨M, w⟩ : M accepts w }</b></dd>
+<dt>Halting problem</dt><dd><b>HALT = { ⟨M, w⟩ : M halts on w }</b> (accepts or rejects)</dd></dl></div>
+<p>Both are <b>RE</b>: the universal TM U (chapter 13) simulates M on w. For A<sub>TM</sub>, U accepts when the simulation accepts. For HALT, U accepts when the simulation halts either way. When M loops on w, U loops too, which is allowed for a recogniser.</p>
+<p>Both are <b>not recursive</b>. Here is the proof for HALT as a story you can step through: assume a decider H exists, and build the program Nasty from it (called D).</p>
+<div id="hs"></div>
+<h3>Idea 7: reductions</h3>
+<p>You know P is undecidable. You suspect Q is too. <b>Show that a decider for Q would let you decide P.</b> Then Q cannot exist.</p>
+<div class="recipe"><h4>Recipe · prove Q undecidable by reduction from P</h4><ol>
+<li>Assume, for contradiction, a decider R for <b>Q</b>.</li>
+<li>Describe a transformation f that <b>always halts</b>, turning each instance x of <b>P</b> into an instance f(x) of <b>Q</b>, with <b>x ∈ P ⇔ f(x) ∈ Q</b>.</li>
+<li>Then S = "on x: compute f(x), run R, give R's answer" decides <b>P</b>.</li>
+<li>That contradicts P's undecidability. So R cannot exist.</li></ol></div>
+<p><b>Direction trap:</b> you reduce the <b>known-hard</b> problem to the <b>new</b> one (P to Q). Reducing Q to P proves nothing.</p>
+<p><b>Worked reduction: A<sub>TM</sub> to HALT.</b> Given ⟨M, w⟩, if R decides HALT, then S = "run R on ⟨M, w⟩. If R says M loops on w, reject. If it says M halts, simulate M on w (this halts) and answer what M answered." S decides A<sub>TM</sub>: impossible. So HALT is undecidable.</p>
+<p><b>Rice's theorem</b> (HMU; asked as "is it decidable whether L(M) is palindromic?", TF 2008-09 Q4): <b>every non-trivial property of the language of a TM is undecidable.</b> "Non-trivial" = some machines have it and some do not. So "L(M) is empty", "L(M) is regular", "L(M) contains 011", "L(M) is a palindrome language" are all undecidable. (Properties of the <i>machine</i>, like "has 5 states", are different and decidable.)</p>
+<h3>Idea 8: what is decidable</h3>
+<table class="mat"><tr><th>Problem</th><th>Decidable?</th><th>Why</th></tr>
+<tr><td>A<sub>DFA</sub> = { ⟨B, w⟩ : DFA B accepts w }</td><td>yes</td><td>simulate B on w: |w| steps, then look at the state</td></tr>
+<tr><td>E<sub>DFA</sub>: is L(B) = ∅?</td><td>yes</td><td>graph search: is an accepting state reachable from the start?</td></tr>
+<tr><td>EQ<sub>DFA</sub>: L(A) = L(B)?</td><td>yes</td><td>build the symmetric difference DFA; test it for emptiness</td></tr>
+<tr><td>A<sub>CFG</sub>: does G generate w?</td><td>yes</td><td>CYK (chapter 8)</td></tr>
+<tr><td>E<sub>CFG</sub>: is L(G) = ∅?</td><td>yes</td><td>mark variables that generate terminals, repeat</td></tr>
+<tr><td>EQ<sub>CFG</sub></td><td><b>no</b></td><td>undecidable</td></tr>
+<tr><td>A<sub>TM</sub>, HALT, E<sub>TM</sub>, EQ<sub>TM</sub></td><td><b>no</b></td><td>this chapter</td></tr></table>
+<p><b>Trick question</b> (TF 2013-14 Q3b): A has the single string s, where s = 0 if life will never be found on Mars and s = 1 if it will. Is A decidable? <b>Yes.</b> A is either {0} or {1}, and each is decided by a trivial machine. Decidable means a deciding machine <i>exists</i>, not that we know which.</p>
+<h3>Idea 9: Post correspondence (one line)</h3>
+<p>PCP: given a list of domino pairs (topᵢ, bottomᵢ), is there a sequence of dominoes whose top string equals the bottom string? It is undecidable (reduced from the halting problem). The slides state it; the papers hardly ever ask it.</p>
+
+<h2>3. Worked answers from past papers</h2>
+<div class="exam"><div class="exam-src">TF 2024-25 Q6(b), 2022-23 Q12, 2017-18 Q11, 2007-08 Q12, 2006-07 Q4(a) · 9 to 15 marks</div>
+<div class="exam-q"><p>Define the diagonalization language. Prove that it is not RE.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Setup.</b> Number the binary strings w₁ = ε, w₂ = 0, w₃ = 1, w₄ = 00, … (1 followed by wᵢ is i in binary). Every TM over {0, 1} has a binary code. Let Mᵢ be the TM whose code is wᵢ (if wᵢ is not a valid code, Mᵢ has no moves, L(Mᵢ) = ∅). So M₁, M₂, … lists all TMs.</p>
+<p><b>Definition.</b> L<sub>d</sub> = { wᵢ : wᵢ ∉ L(Mᵢ) }.</p>
+<p><b>Theorem.</b> L<sub>d</sub> is not RE.</p>
+<p><b>Proof.</b> Table with entry (i, j) = 1 iff wⱼ ∈ L(Mᵢ). Row i is L(Mᵢ). L<sub>d</sub> is the <b>complement of the diagonal</b>: wᵢ ∈ L<sub>d</sub> iff entry (i, i) = 0. Suppose L<sub>d</sub> = L(Mₖ). Is wₖ ∈ L<sub>d</sub>? If yes, then wₖ ∉ L(Mₖ) = L<sub>d</sub>: contradiction. If no, then wₖ ∈ L(Mₖ) = L<sub>d</sub>: contradiction. So no TM accepts L<sub>d</sub>. ∎ (In the table: L<sub>d</sub> differs from row i in column i, so it is no row.)</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2019-20 Q12, 2021-22 Q11, 2023-24 Q11 · 15 marks</div>
+<div class="exam-q"><p>What is the halting problem? Prove it is RE but not recursive. (2023-24: you may assume the universal language is not recursive.)</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Definition.</b> HALT = { ⟨M, w⟩ : M is a TM that halts (accepts or rejects) on input w }.</p>
+<p><b>HALT is RE.</b> R = "On ⟨M, w⟩: simulate M on w with the universal TM. If the simulation halts, in either way, accept." R accepts exactly the pairs where M halts, and loops otherwise.</p>
+<p><b>HALT is not recursive</b> (reduction from L<sub>u</sub>). Suppose a decider D<sub>H</sub> for HALT. Build D<sub>u</sub> = "On ⟨M, w⟩: (1) run D<sub>H</sub> on ⟨M, w⟩. (2) If it rejects (M loops on w), reject. (3) If it accepts, simulate M on w, which now surely halts, and accept iff M accepted." D<sub>u</sub> always halts and accepts exactly L<sub>u</sub>. So L<sub>u</sub> would be recursive, contradicting that it is not. ∎</p>
+<p><b>Or directly</b> (the Nasty argument, step through section 2 Idea 6): D(⟨M⟩) runs H on ⟨M, M⟩ and does the opposite; D(⟨D⟩) halts iff it does not halt.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2016-17 Q8(a), 2014-15 Q8(c), 2013-14 Q4(c) · 9 to 15 marks</div>
+<div class="exam-q"><p>Prove that A<sub>TM</sub> = { ⟨M, w⟩ : M is a TM that accepts w } is undecidable.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>(Sipser Thm 4.11.) Suppose a TM H decides A<sub>TM</sub>: accept if M accepts w, reject if M does not accept w.</p>
+<p>Build <b>D</b> = "On input ⟨M⟩, a TM description: (1) run H on ⟨M, ⟨M⟩⟩. (2) Output the <b>opposite</b> of H: if H accepts, reject; if H rejects, accept." D always halts because H does, and D(⟨M⟩) accepts iff M does <b>not</b> accept ⟨M⟩.</p>
+<p>Run D on its own description: D(⟨D⟩) accepts ⇔ D does not accept ⟨D⟩. Contradiction. So H cannot exist. ∎</p>
+<p><b>Why this is the diagonal argument:</b> in the table "does Mᵢ accept ⟨Mⱼ⟩", D is built to disagree with the diagonal, yet D must itself be a row. A<sub>TM</sub> is nonetheless RE (universal TM), so <b>RE but not recursive</b>.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q7, Jan 2020 Q11, 2019-20 Q11(a-e), 2008-09 Q4(c) · 7 to 15 marks</div>
+<div class="exam-q"><p>(a) Define RE and recursive languages. (b) Give an example of a language that is RE but not recursive, and show it. Give an example that is not RE. (c) One example each: regular; context-free not regular; recursive not context-free.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>(a)</b> L is <b>RE</b> if L = L(M) for some TM M: M accepts every w ∈ L, and on w ∉ L it rejects or loops. L is <b>recursive</b> if L = L(M) for a TM that halts on every input. Every recursive language is RE; the converse fails.</p>
+<p><b>(b) RE but not recursive: L<sub>u</sub> = A<sub>TM</sub>.</b> <i>RE:</i> the universal TM simulates M on w and accepts if M does. <i>Not recursive:</i> by the Sipser proof above (or: a decider would decide the complement, hence recognise L<sub>d</sub>, which is not RE). <b>Not RE:</b> L<sub>d</sub> (differs from every L(Mᵢ) on wᵢ), or the complement of A<sub>TM</sub> (if both it and A<sub>TM</sub> were RE, A<sub>TM</sub> would be recursive).</p>
+<p><b>(c)</b> Regular: strings ending in 01, or 0*1*. Context-free not regular: {0ⁿ1ⁿ}. Recursive not context-free: {aⁿbⁿcⁿ} (a TM decides it; the CFL pumping lemma rules out a CFG). RE not recursive: A<sub>TM</sub> or HALT. Not RE: L<sub>d</sub>.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2010-11 Q10(c), 2008-09 Q4(d), 2009-10 Q13(b) · 4 to 7 marks</div>
+<div class="exam-q"><p>Prove that a language is decidable iff both it and its complement are Turing-recognisable.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>(⇒) If M decides L, M recognises L. Swapping accept and reject gives a decider (so a recogniser) for L̄. (⇐) Let M₁ recognise L and M₂ recognise L̄. Build M = "On w, run M₁ and M₂ on w <b>in parallel</b>, alternating one step each. If M₁ accepts, accept. If M₂ accepts, reject." Every w lies in L or in L̄, so exactly one of M₁, M₂ eventually accepts, and M always halts with the right answer. Parallel, not sequential: M₁ may loop on w ∉ L. ∎ <b>Corollary:</b> the complement of A<sub>TM</sub> is not RE (else A<sub>TM</sub> would be decidable).</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2015-16 Q7(b), 2008-09 Q4(b) · 10 marks</div>
+<div class="exam-q"><p>Suppose P is undecidable. Explain how to use P and a reduction to prove another problem Q undecidable. Show it for E<sub>TM</sub> = { ⟨M⟩ : L(M) = ∅ }.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Method</b> (recipe in Idea 7): assume a decider R for Q; give an always-halting map f from instances of P to instances of Q with x ∈ P ⇔ f(x) ∈ Q; S = "compute f(x), run R" decides P; contradiction. Direction: P to Q.</p>
+<p><b>E<sub>TM</sub>, reducing from A<sub>TM</sub>.</b> Given ⟨M, w⟩ build the machine M₁ = "On input x: if x ≠ w, reject. If x = w, run M on w and accept iff M accepts." Then L(M₁) = {w} if M accepts w, and ∅ otherwise. So ⟨M, w⟩ ∈ A<sub>TM</sub> ⇔ ⟨M₁⟩ ∉ E<sub>TM</sub>. If R decided E<sub>TM</sub>, then S = "build M₁, run R on ⟨M₁⟩, <b>flip</b> the answer" would decide A<sub>TM</sub>. Contradiction. So E<sub>TM</sub> is undecidable. (Rice's theorem gives it at once: "L(M) = ∅" is a non-trivial property.)</p>
+<p><b>Palindromes</b> (2008-09 Q4b): "is L(M) a palindrome language?" is a non-trivial property of L(M) (some machines have it, some not), so by Rice's theorem it is <b>undecidable</b>.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q10(a) · 10 marks</div>
+<div class="exam-q"><p>Define the halting problem. A C program has an infinite recursion (<code>fib(-1)</code>). An LLM spots that it never terminates. Does that mean the LLM solved the halting problem?</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Halting problem:</b> given a program P and an input x, decide whether P halts on x. It is <b>undecidable</b>: no algorithm answers correctly for every pair (P, x).</p>
+<p><b>No, the LLM has not solved it.</b> Spotting one infinite recursion is one <b>instance</b>, and instances can be easy: recursion with no base case, or <code>while(1)</code>. The halting problem asks for a method that works on <b>all</b> programs and <b>always</b> answers correctly. The LLM may be right on many programs and wrong or silent on others (for example programs whose halting depends on an open conjecture); whatever it does, an LLM is a program, and the diagonal argument defeats any program that claims to decide halting for all programs, including itself. Practical tools can detect <b>some</b> loops, which is semi-decision and heuristics: consistent with the theorem.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2014-15 Q7(b), 2010-11 Q10(a-b) · 4 to 12 marks</div>
+<div class="exam-q"><p>Show that the set of infinite binary sequences is uncountable. Hence show that some languages are not Turing-recognisable.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>Suppose the infinite binary sequences were listed s₁, s₂, …, with sᵢ = sᵢ₁ sᵢ₂ sᵢ₃ …. Define t = t₁ t₂ …, tᵢ = 1 − sᵢᵢ. Then t is a binary sequence, but t ≠ sᵢ for every i (they differ at position i). The list misses t: contradiction. So the set is uncountable.</p>
+<p><b>Languages.</b> List Σ* as s₁, s₂, …; map each language A to its characteristic sequence (bit i = 1 iff sᵢ ∈ A). This is a one-to-one correspondence with the infinite binary sequences, so there are uncountably many languages. But every TM has a finite description ⟨M⟩ ∈ Σ*, and Σ* is countable, so there are only countably many TMs and so only countably many recognisable languages. Hence some (in fact most) languages are recognised by no TM.</p>
+</div></details></div>
+
+<h2>4. Classify it</h2>
+<p>For each problem choose: <b>decidable</b>, <b>RE but not decidable</b>, or <b>not RE</b>. Think of the machine you would write first. If it always stops, decidable; if it stops only on "yes", RE.</p>
+<div id="cl"></div>
+
+<h2>Exam mode</h2>
+<p>Every recent paper has <b>one proof question from this chapter</b>, 15 marks: the diagonal language, the halting problem, A<sub>TM</sub>, or "an RE language that is not recursive". Learn these four proofs; each has the same shape.</p>
+<div class="write"><h4>What to write · a diagonal or halting proof</h4><ol>
+<li><b>Definitions</b> with the encodings: wᵢ, Mᵢ, ⟨M, w⟩, and the language (L<sub>d</sub>, L<sub>u</sub>, HALT).</li>
+<li><b>State the theorem</b>: "L<sub>d</sub> is not RE", "HALT is RE but not recursive".</li>
+<li><b>Assume the opposite</b> (a machine exists); name it (Mₖ, H, D).</li>
+<li><b>Feed the machine its own code</b> and show both answers contradict (or: build D that flips H's answer).</li>
+<li><b>Conclude</b> in one line. If asked "RE": give the machine for the other half (universal TM).</li></ol></div>
+<div class="write"><h4>What to write · a reduction</h4><ol>
+<li>Name P (known undecidable) and Q (to prove). Say "we reduce P to Q".</li>
+<li>Assume a decider R for Q. Give the construction f(x) and show x ∈ P ⇔ f(x) ∈ Q.</li>
+<li>Show S decides P using R, and that f always halts.</li>
+<li>Contradiction: Q is undecidable.</li></ol></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Reducing the wrong way.</b> Known-hard to new, never the reverse.</li>
+<li><b>"Undecidable means not RE".</b> No: A<sub>TM</sub> and HALT are RE and undecidable. L<sub>d</sub> is not RE.</li>
+<li><b>Running M₁ then M₂</b> for "L and L̄ both RE". Must be in parallel: the first may never stop.</li>
+<li><b>Forgetting to simulate with the universal TM</b> in the RE half of the proof.</li>
+<li><b>Confusing L<sub>d</sub> and L<sub>u</sub>.</b> L<sub>d</sub> is about Mᵢ on wᵢ with "not accepted"; L<sub>u</sub> is the language of pairs with "accepted".</li>
+<li><b>Saying the halting problem is hard because it is slow.</b> It is impossible, not slow.</li>
+<li><b>Treating "I don't know which machine" as undecidable</b> (the Mars question).</li>
+<li><b>Applying Rice's theorem to properties of the machine</b> (number of states) rather than of L(M).</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div><div id="p8"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>Accept, reject or loop. Decider = always halts. Recursive ⊂ RE. L, L̄ both RE ⇒ recursive (run in parallel).</li>
+<li>TMs countable, languages uncountable ⇒ non-RE languages exist.</li>
+<li>L<sub>d</sub> = { wᵢ : wᵢ ∉ L(Mᵢ) } is not RE: feed Mₖ the string wₖ and get a contradiction.</li>
+<li>L<sub>u</sub> = A<sub>TM</sub> and HALT are RE (universal TM) and not recursive (flip D, or reduce A<sub>TM</sub> to HALT). Complements are not RE.</li>
+<li>Reduction: decider for Q ⇒ decider for known-undecidable P, so Q undecidable. Rice: every non-trivial property of L(M) is undecidable.</li>
+<li>Decidable: A<sub>DFA</sub>, E<sub>DFA</sub>, EQ<sub>DFA</sub>, A<sub>CFG</sub>, E<sub>CFG</sub>. Undecidable: A<sub>TM</sub>, HALT, E<sub>TM</sub>, EQ<sub>TM</sub>, EQ<sub>CFG</sub>.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+// every machine drawn on this page; tools/check.js loads this table and tests each one against its function
+diagTable('#dg');
+const B = (t, c = '') => `<span class="fb ${c}">${t}</span>`, A = '<span class="fr">→</span>';
+stepper('#hs', [
+  { html: `<div class="fl">${B('⟨M, w⟩<small>any machine, any input</small>', 'in')}${A}${B('<b>H</b><small>assumed to exist</small>', 'hl')}${A}${B('"halts"', 'ok')} ${B('"loops"', 'no')}</div>`,
+    cap: '<b>Assume</b> a TM H decides HALT. Given ⟨M, w⟩ it always stops and says "M halts on w" or "M loops on w". (Remember: H must <i>always</i> answer, never loop.)' },
+  { html: `<div class="fl">${B('⟨M⟩<small>a machine description</small>', 'in')}${A}${B('copy it: ⟨M, ⟨M⟩⟩', '')}${A}${B('run <b>H</b>', 'hl')}${A}${B('H says "halts"<small>→ <b>D loops forever</b></small>', 'no')} ${B('H says "loops"<small>→ <b>D halts</b></small>', 'ok')}</div>`,
+    cap: 'Use H to build <b>D</b>: on input ⟨M⟩, ask H "does M halt when run on its own description?" and then do the <b>opposite</b>. If H says "halts", D enters an infinite loop. If H says "loops", D stops. D is a perfectly good TM, so it has a code ⟨D⟩.' },
+  { html: `<div class="fl">${B('⟨D⟩', 'in')}${A}${B('<b>D</b> asks <b>H</b>: does D halt on ⟨D⟩?', 'hl')}</div><div class="fl">${B('H says "halts"<small>D then loops, so H was wrong</small>', 'no')} ${B('H says "loops"<small>D then halts, so H was wrong</small>', 'no')}</div>`,
+    cap: 'Now run D on its <b>own</b> description ⟨D⟩. Whatever H answers about D on ⟨D⟩, D does the opposite. Both branches make H wrong.' },
+  { html: `<div class="fl">${B('H is always right', 'ok')}${B('<b>H is always wrong on ⟨D, D⟩</b>', 'no')}</div><div class="fl">${B('<b>Contradiction: H does not exist.</b><small>HALT is not recursive.</small>', 'hl')}</div>`,
+    cap: 'The assumption "H exists and is always right" leads to a contradiction, so <b>no such H exists</b>. HALT is undecidable. (It is still RE: just run M on w and say yes if it stops.)' },
+], { interval: 4200 });
+classify('#cl', [
+  { q: 'Does the DFA B accept the string w? ( A<sub>DFA</sub> )', a: 'd', why: 'Simulate B on w: exactly |w| steps, always halts.' },
+  { q: 'Does the CFG G generate the string w? ( A<sub>CFG</sub> )', a: 'd', why: 'Convert to Chomsky normal form and run CYK: always halts.' },
+  { q: 'Do two DFAs accept the same language? ( EQ<sub>DFA</sub> )', a: 'd', why: 'Build the DFA for the symmetric difference L(A) △ L(B) (closure under product, complement) and test emptiness by graph search.' },
+  { q: 'Does the TM M accept the string w? ( A<sub>TM</sub> )', a: 'r', why: 'RE: the universal TM simulates M on w. Undecidable: Sipser diagonal proof.' },
+  { q: 'Does the TM M halt on the string w? ( HALT )', a: 'r', why: 'RE: simulate and accept if it stops. Undecidable: the halting problem.' },
+  { q: 'Is the language of the TM M empty? ( E<sub>TM</sub> )', a: 'n', why: 'Undecidable by Rice. Its complement "L(M) is non-empty" is RE (try every string, dovetailed, and accept when one is accepted); if E<sub>TM</sub> were RE too it would be decidable. So E<sub>TM</sub> is not RE.' },
+  { q: 'The complement of A<sub>TM</sub>: pairs ⟨M, w⟩ where M does <b>not</b> accept w.', a: 'n', why: 'A<sub>TM</sub> is RE and not recursive; if its complement were RE too, A<sub>TM</sub> would be recursive.' },
+  { q: 'The diagonal language L<sub>d</sub> = { wᵢ : wᵢ ∉ L(Mᵢ) }.', a: 'n', why: 'It differs from every L(Mᵢ) on wᵢ.' },
+  { q: '{ aⁿbⁿcⁿ : n ≥ 0 }', a: 'd', why: 'A TM that crosses off one a, one b, one c per round halts on every input (chapter 12).' },
+  { q: 'A = {s}, where s = 0 if life is never found on Mars and s = 1 if it will be found.', a: 'd', why: 'A is {0} or {1}; each is decided by a trivial machine. A deciding machine exists even if we do not know which one.' },
+]);
+
+practice('#p1', { id: 'c14-1', src: 'TF Jan 2020 Q11(a) · 7 marks', q: 'Define RE and recursive languages. Give an example of a language that is RE but not recursive, and one that is not RE.',
+  steps: ['Say what the machine does on a string <b>not</b> in L, for each definition.', 'Examples come from this chapter: L<sub>u</sub> and L<sub>d</sub>.'],
+  answer: '<p><b>RE:</b> L = L(M); on w ∉ L, M rejects or loops. <b>Recursive:</b> L = L(M) for a decider: on w ∉ L, M halts and rejects. <b>RE not recursive:</b> A<sub>TM</sub> (universal TM recognises it; undecidable). <b>Not RE:</b> L<sub>d</sub> = { wᵢ : wᵢ ∉ L(Mᵢ) }, which differs from every L(Mᵢ) on wᵢ.</p>' });
+practice('#p2', { id: 'c14-2', src: 'TF 2022-23 Q12 · 15 marks', q: 'What is the diagonalization language? Prove that it is not RE.',
+  steps: ['Define wᵢ and Mᵢ first.', 'Suppose L<sub>d</sub> = L(Mₖ). Ask whether wₖ is in L<sub>d</sub>.'],
+  answer: '<p>L<sub>d</sub> = { wᵢ : wᵢ ∉ L(Mᵢ) }. Suppose L<sub>d</sub> = L(Mₖ). If wₖ ∈ L<sub>d</sub> then by definition wₖ ∉ L(Mₖ) = L<sub>d</sub>; if wₖ ∉ L<sub>d</sub> then wₖ ∈ L(Mₖ) = L<sub>d</sub>. Both contradict, so no Mₖ exists: L<sub>d</sub> is not RE. Mention the table: L<sub>d</sub> is the flipped diagonal, so it differs from row k in column k.</p>' });
+practice('#p3', { id: 'c14-3', src: 'TF 2016-17 Q8(a) · 15 marks', q: 'Prove that A<sub>TM</sub> is undecidable.',
+  steps: ['Assume H decides A<sub>TM</sub>. Build a machine D that takes ⟨M⟩ and runs H on ⟨M, ⟨M⟩⟩.', 'D outputs the opposite of H. Run D on ⟨D⟩.'],
+  answer: '<p>Assume H decides A<sub>TM</sub>. D = "on ⟨M⟩: run H on ⟨M, ⟨M⟩⟩ and output the opposite." D halts always, and D accepts ⟨M⟩ iff M does not accept ⟨M⟩. With M = D: D accepts ⟨D⟩ iff D does not accept ⟨D⟩. Contradiction. So H does not exist. A<sub>TM</sub> is RE (universal TM) but not recursive.</p>' });
+practice('#p4', { id: 'c14-4', src: 'TF 2023-24 Q11 · 15 marks', q: 'Give an example of a language that is not RE. Prove the halting problem is not recursive, assuming A<sub>TM</sub> is not recursive.',
+  steps: ['Which direction does the reduction go? From the problem you may assume (A<sub>TM</sub>) to the new one (HALT).', 'Use the decider for HALT to avoid the loops, then simulate.'],
+  answer: '<p>Not RE: L<sub>d</sub>. Suppose D<sub>H</sub> decides HALT. D<sub>u</sub> = "On ⟨M, w⟩: run D<sub>H</sub>. If it says M loops on w, reject. Otherwise simulate M on w (it halts) and accept iff M accepts." D<sub>u</sub> always halts and decides A<sub>TM</sub>: contradiction. So HALT is not recursive.</p>' });
+practice('#p5', { id: 'c14-5', src: 'TF 2024-25 Q7 · 15 marks', q: 'Give an example of a language that is RE but not recursive and show it. What can you say about its complement?',
+  steps: ['Two halves: a machine that recognises it, and a reason no decider exists.', 'Use closure: L and its complement both RE would make L recursive.'],
+  answer: '<p>L = A<sub>TM</sub>. RE: the universal TM runs M on w and accepts if M accepts. Not recursive: the Sipser diagonal proof (or: a decider for A<sub>TM</sub> would give a recogniser for L<sub>d</sub>). Its complement is <b>not RE</b>: otherwise A<sub>TM</sub> and its complement would both be RE, so A<sub>TM</sub> would be recursive (run both recognisers in parallel).</p>' });
+practice('#p6', { id: 'c14-6', src: 'TF 2015-16 Q7(b), extended · 10 marks', q: 'Show that E<sub>TM</sub> = { ⟨M⟩ : L(M) = ∅ } is undecidable by reduction from A<sub>TM</sub>.',
+  steps: ['From ⟨M, w⟩ build a new machine M₁ whose language is empty exactly when M does not accept w.', 'M₁ ignores its own input unless it equals w.'],
+  answer: '<p>M₁ = "On input x: if x ≠ w, reject. If x = w, run M on w and accept iff M accepts." L(M₁) = {w} if M accepts w, else ∅. If R decided E<sub>TM</sub>, then S = "build M₁, run R on ⟨M₁⟩, flip the answer" would decide A<sub>TM</sub>. Contradiction, so E<sub>TM</sub> is undecidable. Direction: from A<sub>TM</sub> to E<sub>TM</sub>.</p>' });
+practice('#p7', { id: 'c14-7', src: 'TF 2024-25 Q10(a) · 10 marks', q: 'Define the halting problem. An LLM spots that a C program with <code>fib(-1)</code> recurses forever. Has it solved the halting problem?',
+  steps: ['Is one easy instance the same as a method that works for all programs?', 'Any LLM is itself a program.'],
+  answer: '<p>Halting problem: decide, for any program P and input x, whether P halts. It is undecidable. <b>No</b>: spotting one infinite recursion is one easy instance; the problem needs a method that is correct on <b>all</b> (P, x). Such a method cannot exist: the diagonal argument defeats any program, an LLM included. Heuristics that catch some loops are consistent with the theorem.</p>' });
+practice('#p8', { id: 'c14-8', src: 'TF 2013-14 Q4(a), Q3(b) · 7 marks each', q: '(a) Prove A<sub>DFA</sub> = { ⟨B, w⟩ : DFA B accepts w } is decidable. (b) Is A = {s} decidable, where s = 0 if life will never be found on Mars and s = 1 otherwise?',
+  steps: ['(a) What does a decider do with the description of B?', '(b) Decidable means a machine exists, not that you know it.'],
+  answer: '<p>(a) M = "On ⟨B, w⟩: check the input is a valid DFA and a string over its alphabet (else reject). Simulate B on w, keeping the current state on the tape and looking up each move in the description. After |w| symbols, accept iff the state is accepting." |w| steps, each a finite table lookup, so M always halts; it accepts iff B accepts w. (b) <b>Yes</b>: A is {0} or {1}, both finite; each has a trivial decider, and one of the two is correct.</p>' });
+</script>
+</body>
+</html>

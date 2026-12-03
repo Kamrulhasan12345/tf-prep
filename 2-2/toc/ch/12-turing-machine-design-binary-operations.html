@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turing machine design: binary operations · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part III · Computability</div>
+<h1>Turing machine design: binary operations</h1>
+<p class="lede">A Turing machine is a clerk with an endless paper tape and a pencil. This chapter teaches one design method that solves the most-asked question of the whole course: NOT, AND, OR, XOR, compare, two's complement and add-one on binary numbers.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li>A <b>Turing machine (TM)</b> has a <b>tape</b> of cells, a <b>head</b> on one cell, and a <b>state</b>. One move: <b>read</b> the cell, <b>write</b> a symbol, <b>move</b> L or R, change state. Label: <code>a→b,D</code>.</li>
+<li>No arrow for (state, symbol)? The machine <b>halts and rejects</b>. Reaching the accepting state <b>halts and accepts</b>. It may also run forever.</li>
+<li>For a <b>computation</b> the answer is <b>what is left on the tape</b> when the machine halts.</li>
+<li><b>The method: mark, shuttle, check off.</b> Mark the next unprocessed bit (<code>0→x</code>, <code>1→y</code>), carry its value in the <b>state</b>, shuttle right to where the answer goes, write, shuttle back to the mark, repeat. When no bit is left, <b>tidy up</b> (<code>x→0</code>, <code>y→1</code>).</li>
+<li>Every past TF question on this is the same skeleton with a different "compute" step. Learn the skeleton once.</li>
+</ol></div>
+
+<h2>1. A story: the clerk with a paper tape</h2>
+<p>A clerk sits at a very long strip of paper, divided into boxes. There is one letter in each box, and blank boxes everywhere else. The clerk looks at <b>one box</b>, can erase it and write another letter, then steps one box left or right. The clerk has a small card with one word on it: <b>a mood</b> (the state). The rules say "if in a mood and you see a letter: write this, step that way, switch to that mood".</p>
+<p>Here is the simplest clerk: <b>flip every bit</b> and stop at the first blank. Press Play. The head is the amber cell; the cell just written is green.</p>
+<div id="f1"></div><div id="t1"></div>
+<p>Read the picture: while the clerk sees 0 or 1 it flips it and steps right (the loop on <code>s</code>). On a blank it writes a blank, steps right and goes to <code>h</code>. <code>h</code> has a double circle: <b>halt and accept</b>.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: the tape and the head</h3>
+<p>The tape is infinite to the left and to the right. The input sits on it, blanks everywhere else. The head starts on the <b>first</b> input symbol. In this book the blank is written <code>_</code>. (Sipser's tape stops at the left end, and the HMU book and the simulator use a two-way tape. Every machine here only needs the two-way tape to find the left end by meeting a blank.)</p>
+<h3>Idea 2: one move, one label</h3>
+<table class="mat"><tr><th>Label</th><th>Meaning</th></tr>
+<tr><td><code>0→1,R</code></td><td>read 0, write 1, move right</td></tr>
+<tr><td><code>c→c,L</code></td><td>read c, write c back (change nothing), move left</td></tr>
+<tr><td><code>0,1→R</code></td><td>shorthand: on 0 or on 1, write the same symbol back and move right ("skip")</td></tr>
+<tr><td><code>_→1,L</code></td><td>read a blank, write 1, move left</td></tr></table>
+<p>Several labels on one arrow mean several different symbols can use that arrow.</p>
+<h3>Idea 3: halting</h3>
+<p>The machine stops when it reaches an <b>accepting state</b> (accept) or when it has <b>no arrow</b> for the current (state, symbol) (reject). Otherwise it keeps going. It can <b>loop forever</b>: that is a third outcome, and the reason this part of the course exists.</p>
+<h3>Idea 4: the formal definition</h3>
+<div class="def"><dl><dt>TM (HMU)</dt><dd>A 7-tuple <b>(Q, Σ, Γ, δ, q₀, B, F)</b>: states, <b>input alphabet Σ</b>, <b>tape alphabet Γ</b> (Σ ⊂ Γ, it also holds marks like x, y), transition function <code>δ(q, X) = (p, Y, D)</code> ("in q reading X: go to p, write Y, move D"), start state, <b>blank B ∈ Γ − Σ</b>, accepting states F.</dd></dl></div>
+<p>Sipser writes a 7-tuple <code>(Q, Σ, Γ, δ, q₀, q_accept, q_reject)</code> with one accept and one reject state instead of F. In both, the input never contains the blank, and the machine may write the blank (to erase).</p>
+<h3>Idea 5: configuration (instantaneous description)</h3>
+<p>A snapshot is written <code>left part · state · scanned symbol and the rest</code>; here we put the state in brackets just before the scanned cell. One move is ⊢. For the flip machine on <code>01</code> (B = blank):</p>
+<p><code>[s]01 ⊢ 1[s]1 ⊢ 10[s]B ⊢ 10B[h]</code></p>
+<h3>Idea 6: a TM can compute a function</h3>
+<p>Accepting is not the point for most designs here. The machine <b>transforms the tape</b>. "Compute NOT of w" means: when the machine halts, the tape holds the NOT of w where the question said. The tape layout in the question is part of the problem: read it twice.</p>
+
+<h2>3. The design method: mark, shuttle, check off</h2>
+<p>The one thing a TM cannot do is "remember position". The head sits on a single cell. So we make the <b>tape itself remember</b>: every bit that has been used gets a <b>check mark</b>. The check mark is a different symbol: <code>0 → x</code>, <code>1 → y</code>. Now "the next unprocessed bit" is "the first bit that is not x or y".</p>
+<p>And the <b>state</b> remembers the one bit we are carrying. A state called <code>r1</code> means "I am carrying a 1". That is called <b>state storage</b>: one state per value carried. A mark symbol like x/y is a <b>second track</b>: each cell holds a bit and a tick. Both phrases are in the past questions.</p>
+<div class="recipe"><h4>Recipe · mark, shuttle, check off</h4><ol>
+<li><b>Write the tape layout</b> from the question: for example <code>w₁ c w₂ c</code>, least significant bit (LSB) on the left, answer after the last c.</li>
+<li><b>Pick.</b> State <code>q0</code> looks at the first unmarked bit. Mark it (<code>0→x</code> or <code>1→y</code>) and go to a state that <b>remembers</b> it (<code>r0</code> or <code>r1</code>). If it meets the separator c instead, all bits are done: go to step 6.</li>
+<li><b>Shuttle out.</b> The carrying state skips right over everything (<code>0,1→R</code>, over c's) to where the work happens.</li>
+<li><b>Write.</b> At the right place (usually the first blank, or the first unmarked bit of the second number) write the result bit. The state may need to remember a <b>new</b> value here (for XOR: the bit just computed).</li>
+<li><b>Shuttle back</b> to the mark: walk left until the rightmost x or y, step <b>one cell right</b>. That is the next unprocessed bit. Back to step 2.</li>
+<li><b>Tidy up.</b> Sweep over the tape turning <code>x→0</code>, <code>y→1</code> so the input is back as it was. Then enter the accepting state. (Many answer keys skip this and say "a final sweep restores x and y". Do the sweep: it costs 2 or 3 states.)</li></ol></div>
+<p>Cost: each of n rounds walks O(n) cells, so the machine takes <b>O(n²)</b> moves.</p>
+<div class="key"><p><b>Three pieces you will reuse</b></p><ul>
+<li><b>Skip right:</b> <code>0,1,c→R</code> loop. <b>Skip left:</b> <code>0,1,c→L</code> loop. They do not change the tape.</li>
+<li><b>Find the mark:</b> walk left over bits until x or y, then <code>x,y→R</code>. The step right lands on the next unprocessed bit.</li>
+<li><b>Write at the end:</b> skip right until <code>_</code>, then <code>_→b,L</code>. The blank after the last result bit is where the next result goes.</li></ul></div>
+
+<h2>4. Worked designs from past papers</h2>
+<div class="exam"><div class="exam-src">TF 2022-23 Q10, CT-4 Q1(a) · 15 marks · bitwise NOT</div>
+<div class="exam-q"><p>Design a TM computing the bitwise NOT of a binary string w. Initially the tape is <code>w c</code>, with c a separator. Insert the NOT of w after c and halt. Multiple tracks and state storage are allowed.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> Mark a bit of w, carry its <i>complement</i> in the state, shuttle right to the first blank after c, write it, come back. This is the recipe with the simplest "compute" step: nothing to combine.</p>
+<div id="f2"></div>
+<div id="tb2"></div>
+<ul><li><code>q0</code>: pick. A 0 becomes x and we go to <code>r0</code> (carrying "a 0 was read, so write 1"). A 1 becomes y and goes to <code>r1</code>. On c: all done, go to <code>cl</code>.</li>
+<li><code>r0, r1</code>: shuttle. Skip every symbol (bits of w, c, and the answer bits already written) to the blank. Write 1 (from r0) or 0 (from r1). Move left, to <code>k</code>.</li>
+<li><code>k</code>: shuttle back. Skip left over the answer, c, and the unmarked bits of w, until x or y; step right into <code>q0</code>.</li>
+<li><code>cl</code>: tidy. Turn x back to 0 and y back to 1 going left, stop on the blank to the left, step right, accept in <code>h</code>.</li></ul>
+<p><b>Trace</b> of <code>10c</code>. Step through: the answer <code>01</code> grows after the c, and the last sweep restores <code>10</code>.</p>
+<div id="t2"></div>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF Jan 2020 Q9 (XOR), 2019-20 Q9 (AND), 2017-18 Q9 (OR) · 15 marks each</div>
+<div class="exam-q"><p>Design a TM computing the bitwise XOR (AND, OR) of two equal-length binary strings w₁ and w₂. Initially the tape is <code>w₁ c w₂ c</code>. Finish with the result in binary after the second c.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>One machine, three questions.</b> Only the step "compute the result bit" differs. Here is XOR; AND and OR change only the arrows from <code>s0</code> and <code>s1</code> to <code>t0</code> and <code>t1</code>.</p>
+<table class="mat"><tr><th>b (from w₁)</th><th>b′ (from w₂)</th><th>AND</th><th>OR</th><th>XOR</th></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr></table>
+<p><b>Idea.</b> Round by round: mark the first unmarked bit b of w₁ and remember it (<code>r_b</code>). Go right past the first c. Find the first unmarked bit b′ of w₂ (<code>s_b</code> skips the marked ones), mark it, and remember the <b>result</b> <code>b op b′</code> as <code>t0</code> or <code>t1</code>. Shuttle right to the blank after the second c, write the result. Come back left: over the answer, across the second c, across w₂, across the first c, over the unmarked part of w₁, to the last mark. Step right. After the last round, <code>q0</code> finds c: go to <code>e</code> and tidy.</p>
+<p><b>The loop</b> (XOR). Notice the two crossing arrows from s0 and s1: that <i>is</i> the XOR table.</p>
+<div id="f3"></div>
+<p><b>The tidy-up.</b> <code>e</code> walks right over w₂ restoring its marks and turns at the second c; <code>cl</code> walks all the way left restoring w₁ and stops at the blank.</p>
+<div id="f3b"></div>
+<p><b>Transition table</b> (this is what the answer key prints; each cell is next state, symbol written, move):</p>
+<div id="tb3"></div>
+<p><b>Trace</b> of <code>10c11c</code>: round 1 computes 1 XOR 1 = 0, round 2 computes 0 XOR 1 = 1, answer <code>01</code>.</p>
+<div id="t3"></div>
+<p><b>For AND</b> only the arrows leaving s0 and s1 change. <b>For OR</b> likewise. Below, the AND loop: 0 AND anything is 0, so everything from <code>s0</code> goes to <code>t0</code>; from <code>s1</code>, the result is b′.</p>
+<div id="f3c"></div>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q9 · 15 marks · compare</div>
+<div class="exam-q"><p>Design a TM comparing binary w₁ and w₂. Initially the tape is <code>w₁ c w₂ c</code>. Write 0 after the second c if they are equal and 1 otherwise. You may assume equal lengths and use multiple tracks and state storage.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> Same skeleton, with an early exit. Mark b in w₁, carry it, find the first unmarked b′ in w₂. If b′ = b: mark it, shuttle back, next round. If b′ ≠ b: the strings differ, so <b>run to the blank after the second c and write 1</b>. If w₁ is used up with no mismatch, run to the end and write 0. Either way finish with the tidy sweep: the writing states <code>m0</code>, <code>m1</code> go straight to <code>cl</code>.</p>
+<div id="f4"></div>
+<div id="tb4"></div>
+<p><b>Trace</b> of <code>10c11c</code> (they differ in the last bit; answer 1), then try an equal pair in the box below.</p>
+<div id="t4"></div>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q4, 2021-22 Q9 · 15 marks · two's complement</div>
+<div class="exam-q"><p>Design a TM that writes the two's complement of w. Tape: <code>w c</code>, least significant bit on the left. (2024-25, as paraphrased from the question list.) Rule: copy the bits up to and including the first 1, then flip every bit after it.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> The rule has two phases, and the machine needs to remember <b>which phase it is in</b>. That is state storage again: the pick state is <code>a</code> (copy phase) or <code>f</code> (flip phase). In the copy phase a 0 is written as 0. The first 1 is written as 1 <b>and switches to the flip phase</b> (<code>a → F1 → Kf → f</code>). In the flip phase a 0 is written as 1 and a 1 as 0. Output goes after c.</p>
+<div id="f5"></div>
+<div id="tb5"></div>
+<p><b>Trace</b> of <code>0110c</code> (value 6, LSB first; its two's complement in 4 bits is 1010 = <code>0101</code> LSB first). The 0 is copied; the first 1 is copied and the phase flips; the next 1 and 0 are flipped.</p>
+<div id="t5"></div>
+<p><b>The shortcut.</b> If the question allows the answer <b>in place</b> (replace w), no shuttle is needed because LSB-left means the scan runs left to right: skip zeros, skip the first 1, flip the rest.</p>
+<div id="f5b"></div>
+<p>Say which of the two you did. The long machine is the answer when the tape layout says "after c".</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2016-17 Q5(b) · 20 marks · add one</div>
+<div class="exam-q"><p>Design a TM adding 1 to a binary number N. Initially the tape is <code>#N</code> (for example <code>#101</code>), with the head on #, most significant bit on the left. Halt after replacing N by N + 1; you may replace # by a bit if needed. Explain the working principle.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Principle.</b> Binary +1: go to the <b>least significant bit</b> (the right end), then work leftwards. A trailing 1 becomes 0 and the carry moves left. The first 0 becomes 1 and the carry stops. If the carry reaches the #, the # becomes the new leading 1 (this is why the question lets you replace #).</p>
+<div id="f6"></div>
+<p><code>q0</code> steps off #; <code>q1</code> runs right to the blank and turns; <code>q2</code> is the carry: <code>1→0,L</code> keeps carrying, <code>0→1</code> or <code>#→1</code> ends it. No marks are needed: the carry <i>is</i> the walk. <b>Examples:</b> <code>#101 → #110</code> (5+1=6). <code>#11 → 100</code> (3+1=4: both 1s become 0, the # becomes 1).</p>
+<div id="t6"></div>
+</div></details></div>
+
+<h2>Exam mode</h2>
+<p>A TM design for binary numbers appeared in <b>every one of the 7 most recent papers</b>, 15 marks. The marks go to a stated tape layout, the idea in a few lines, the diagram or table, and a trace on a small example.</p>
+<div class="write"><h4>What to write · TM design</h4><ol>
+<li><b>Assumptions.</b> The tape layout (<code>w₁ c w₂ c</code>), which end is the LSB, equal lengths, where the head starts, where the answer goes. If the question is silent, say what you assume.</li>
+<li><b>Idea in 3 lines:</b> what is marked, what the state remembers, where the answer is written.</li>
+<li><b>State diagram</b> with every arrow labelled <code>read→write,move</code>, the start arrow, the double-circled accepting state. A table of transitions if asked (state, symbol, next, write, move).</li>
+<li><b>Say what each state means</b> in one short line each (pick, carry 0, carry 1, return, tidy).</li>
+<li><b>Trace</b> on a 2-bit input, as configurations or as tape snapshots after each round. Show at least the first round and the final tape.</li>
+<li>Time: <b>O(n²)</b>, since n rounds each walk O(n) cells.</li></ol></div>
+
+<h2>Test it yourself</h2>
+<p>The XOR machine. Type the tape as <code>w₁ c w₂ c</code> with equal-length w₁, w₂, for example <code>1011c0010c</code>. Predict the final tape first. Then press "Step through it" to watch the shuttling.</p>
+<div id="try1"></div>
+<p>The compare machine: try <code>101c101c</code> (answer 0) and <code>101c100c</code> (answer 1).</p>
+<div id="try2"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Losing your place.</b> Without marks the machine cannot tell the processed bits from the unprocessed ones. Always mark.</li>
+<li><b>Stepping the wrong way after the mark.</b> Return to the <b>rightmost</b> mark and move <b>right one</b> cell. Stopping on the mark re-reads it.</li>
+<li><b>Skipping across marks in w₂.</b> The first unmarked bit of w₂ is not the first bit of w₂. State <code>s_b</code> must skip x and y.</li>
+<li><b>Forgetting what the arrow needs.</b> Every cell you may step on needs an arrow, including x, y, c and the blank. A missing arrow means reject.</li>
+<li><b>Leaving the marks.</b> If you leave x and y on the tape, say so, or sweep them back. The question says "the result in binary".</li>
+<li><b>Writing the answer over the input</b> when the layout says "after the second c".</li>
+<li><b>Wrong bit order.</b> The questions have LSB on the left. For +1 and two's complement the order decides the whole design.</li>
+<li><b>Calling it "accept".</b> For a computation, "halt" is the right word. For a language, "accept" and "reject" matter.</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div><div id="p8"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>TM move: read, write, move L/R, new state. No arrow = reject. The answer of a computation is the tape at the halt.</li>
+<li>Design = <b>mark</b> the next bit (<code>0→x</code>, <code>1→y</code>), <b>carry</b> it in the state, <b>shuttle</b> right, <b>write</b>, <b>shuttle back</b> to the last mark and step one right, <b>tidy</b> (<code>x→0</code>, <code>y→1</code>).</li>
+<li>NOT, AND, OR, XOR, compare are one skeleton; the compute step is a 2×2 table. Compare writes 1 at the first mismatch and 0 if none.</li>
+<li>Two's complement (LSB left): copy to the first 1, then flip: remember the phase in the state. Add 1: carry runs from the LSB.</li>
+<li>Write the tape layout first, then idea, diagram or table, trace, and O(n²).</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+// every machine drawn on this page; tools/check.js loads this table and tests each one against its function
+const BIT_TIDY = 'e -x→0,R | y→1,R-> e; e -c→c,L-> cl; cl -0,1,c→L | x→0,L | y→1,L-> cl; cl -_→_,R-> h';
+const bitLoop = f => {
+  const t = [];
+  for (const b of [0, 1]) t.push(`s${b} -x,y→R-> s${b}; s${b} -0→x,R-> t${f(b, 0)}; s${b} -1→y,R-> t${f(b, 1)}`);
+  return 'q0 -0→x,R-> r0; q0 -1→y,R-> r1; q0 -c→c,R-> e; r0 -0,1→R-> r0; r0 -c→c,R-> s0; r1 -0,1→R-> r1; r1 -c→c,R-> s1; ' + t.join('; ') +
+    '; t0 -0,1,c→R-> t0; t0 -_→0,L-> k; t1 -0,1,c→R-> t1; t1 -_→1,L-> k; k -0,1→L-> k; k -c→c,L-> k2; k2 -0,1,x,y→L-> k2; k2 -c→c,L-> k3; k3 -0,1→L-> k3; k3 -x,y→R-> q0' +
+    '';
+};
+const bitop = f => bitLoop(f) + '; ' + BIT_TIDY;
+const SPEC = {
+  flip: { tm: true, start: 's', accept: 'h', t: 's -0→1,R | 1→0,R-> s; s -_→_,R-> h' },
+  not: { tm: true, start: 'q0', accept: 'h', t: 'q0 -0→x,R-> r0; q0 -1→y,R-> r1; q0 -c→c,L-> cl; r0 -0,1,c→R-> r0; r0 -_→1,L-> k; r1 -0,1,c→R-> r1; r1 -_→0,L-> k; k -0,1,c→L-> k; k -x,y→R-> q0; cl -x→0,L | y→1,L-> cl; cl -_→_,R-> h' },
+  xor: { tm: true, start: 'q0', accept: 'h', t: bitop((a, b) => a ^ b) },
+  and: { tm: true, start: 'q0', accept: 'h', t: bitop((a, b) => a & b) },
+  or: { tm: true, start: 'q0', accept: 'h', t: bitop((a, b) => a | b) },
+  eq: { tm: true, start: 'q0', accept: 'h', t: 'q0 -0→x,R-> r0; q0 -1→y,R-> r1; q0 -c→c,R-> m0; r0 -0,1→R-> r0; r0 -c→c,R-> s0; r1 -0,1→R-> r1; r1 -c→c,R-> s1; s0 -x,y→R-> s0; s0 -0→x,L-> k; s0 -1→1,R-> m1; s1 -x,y→R-> s1; s1 -1→y,L-> k; s1 -0→0,R-> m1; k -0,1,x,y→L-> k; k -c→c,L-> k3; k3 -0,1→L-> k3; k3 -x,y→R-> q0; m0 -x,y,c→R-> m0; m0 -_→0,L-> cl; m1 -0,1,c→R-> m1; m1 -_→1,L-> cl; cl -0,1,c→L | x→0,L | y→1,L-> cl; cl -_→_,R-> h' },
+  twos: { tm: true, start: 'a', accept: 'h', t: 'a -0→x,R-> A0; a -1→y,R-> F1; a -c→c,L-> cl; f -0→x,R-> F1; f -1→y,R-> F0; f -c→c,L-> cl; A0 -0,1,c→R-> A0; A0 -_→0,L-> Ka; F1 -0,1,c→R-> F1; F1 -_→1,L-> Kf; F0 -0,1,c→R-> F0; F0 -_→0,L-> Kf; Ka -0,1,c→L-> Ka; Ka -x,y→R-> a; Kf -0,1,c→L-> Kf; Kf -x,y→R-> f; cl -x→0,L | y→1,L-> cl; cl -_→_,R-> h' },
+  twosIn: { tm: true, start: 'p0', accept: 'h', t: 'p0 -0→R-> p0; p0 -1→R-> p1; p0 -c,_→R-> h; p1 -0→1,R | 1→0,R-> p1; p1 -c,_→R-> h' },
+  inc: { tm: true, start: 'q0', accept: 'h', t: 'q0 -#→#,R-> q1; q1 -0,1→R-> q1; q1 -_→_,L-> q2; q2 -1→0,L-> q2; q2 -0→1,R-> h; q2 -#→1,R-> h' },
+  dec: { tm: true, start: 'd', accept: 'h', t: 'd -0→1,R-> d; d -1→0,R-> h' },
+  inc2: { tm: true, start: 'i', accept: 'h', t: 'i -1→0,R-> i; i -0→1,R-> h; i -_→1,R-> h' },
+  tw2: { tm: true, start: 'q0', accept: 'h', t: 'q0 -0→0,R-> h; q0 -1→S,R-> g; g -0,1→R-> g; g -_→_,L-> c; c -0→L-> c; c -1→1,L-> f; c -S→1,R-> h; f -0→1,L | 1→0,L-> f; f -S→1,R-> h' },
+  anbn: { tm: true, start: 'q0', accept: 'h', t: 'q0 -0→X,R-> q1; q0 -Y→Y,R-> q3; q1 -0,Y→R-> q1; q1 -1→Y,L-> q2; q2 -0,Y→L-> q2; q2 -X→X,R-> q0; q3 -Y→R-> q3; q3 -_→_,R-> h' },
+  abc: { tm: true, start: 'q0', accept: 'h', t: 'q0 -a→X,R-> q1; q0 -Y→Y,R-> q4; q1 -a,Y→R-> q1; q1 -b→Y,R-> q2; q2 -b,Z→R-> q2; q2 -c→Z,L-> q3; q3 -a,b,Y,Z→L-> q3; q3 -X→X,R-> q0; q4 -Y,Z→R-> q4; q4 -_→_,R-> h' },
+  eq01: { tm: true, start: 'q0', accept: 'h', t: 'q0 -X→R-> q0; q0 -0→X,R-> q1; q0 -1→X,R-> q2; q0 -_→_,R-> h; q1 -0,X→R-> q1; q1 -1→X,L-> q3; q2 -1,X→R-> q2; q2 -0→X,L-> q3; q3 -0,1,X→L-> q3; q3 -_→_,R-> q0' },
+};
+SPEC.xorLoop = { tm: true, start: 'q0', accept: '', t: bitLoop((a, b) => a ^ b) };
+SPEC.tidy = { tm: true, start: 'e', accept: 'h', t: BIT_TIDY };
+{
+  const P = {
+    not: { q0: [0, 1], r0: [1.4, 0], r1: [1.4, 2], k: [2.8, 1], cl: [0, 3], h: [1.4, 3] },
+    xorLoop: { q0: [0, 1.1], e: [0, 0], r0: [1.3, 0], r1: [1.3, 2.2], s0: [2.6, 0], s1: [2.6, 2.2], t0: [3.9, 0], t1: [3.9, 2.2], k: [5.2, 1.1], k2: [3.9, 3.5], k3: [1.3, 3.5] },
+    tidy: { e: [0, 0], cl: [1.5, 0], h: [3, 0] },
+    twosIn: { p0: [0, 0], p1: [1.4, 0], h: [0.7, 1.3] },
+    eq: { q0: [0, 1.1], r0: [1.1, 0], r1: [1.1, 2.2], s0: [2.9, 0], s1: [2.9, 2.2], k: [2.0, 1.1], k3: [1.0, 1.1], m1: [4.1, 1.1], m0: [1.3, 3.5], cl: [4.1, 3.5], h: [5.3, 3.5] },
+    twos: { a: [0, .6], A0: [1.4, 0], Ka: [2.8, .6], f: [0, 3], F1: [1.4, 2.2], F0: [1.4, 3.6], Kf: [2.8, 3], cl: [4.2, 1.8], h: [5.4, 1.8] },
+    tw2: { q0: [0, 0], g: [1.4, 0], c: [2.8, 0], f: [4.2, 0], h: [2.8, 1.6] },
+    anbn: { q0: [0, .6], q1: [1.5, 0], q2: [1.5, 1.5], q3: [0, 2.4], h: [1.5, 2.4] },
+    abc: { q0: [0, 0], q1: [1.4, 0], q2: [2.8, 0], q3: [1.4, 1.6], q4: [0, 1.6], h: [1.4, 3.3] },
+    eq01: { q0: [0, 1.1], q1: [1.5, 0], q2: [1.5, 2.2], q3: [3, 1.1], h: [0, 3] },
+  };
+  for (const k in P) SPEC[k].pos = P[k];
+  SPEC.not.down = ['cl']; SPEC.eq.lt = { 's0>k': .3, 's1>k': .55, 'q0>m0': .6 }; SPEC.twos.down = ['F0']; SPEC.twos.lt = { 'f>cl': .75 }; SPEC.anbn.down = ['q2', 'q3']; SPEC.eq.down = ['cl']; SPEC.abc.down = ['q4']; SPEC.xorLoop.lt = { 's0>t1': .3, 's1>t0': .3 };
+}
+
+SPEC.andLoop = { tm: true, start: 'q0', accept: '', t: bitLoop((a, b) => a & b), pos: SPEC.xorLoop.pos };
+automaton('#f1', SPEC.flip);
+tmTrace('#t1', SPEC.flip, '0110');
+automaton('#f2', SPEC.not);
+tmTable('#tb2', SPEC.not, { syms: '01xyc_' });
+tmTrace('#t2', SPEC.not, '10c');
+automaton('#f3', SPEC.xorLoop);
+automaton('#f3b', SPEC.tidy);
+tmTable('#tb3', SPEC.xor, { syms: '01xyc_' });
+tmTrace('#t3', SPEC.xor, '10c11c');
+automaton('#f3c', SPEC.andLoop);
+automaton('#f4', SPEC.eq);
+tmTable('#tb4', SPEC.eq, { syms: '01xyc_' });
+tmTrace('#t4', SPEC.eq, '10c11c');
+automaton('#f5', SPEC.twos);
+tmTable('#tb5', SPEC.twos, { syms: '01xyc_' });
+tmTrace('#t5', SPEC.twos, '0110c');
+automaton('#f5b', SPEC.twosIn);
+automaton('#f6', SPEC.inc);
+tmTrace('#t6', SPEC.inc, '#101', { fig: true });
+tryTM('#try1', SPEC.xor, { alpha: '01c', kind: 'compute', examples: ['1011c0010c', '10c11c', 'c c'.replace(' ', ''), '111c111c'] });
+tryTM('#try2', SPEC.eq, { alpha: '01c', kind: 'compute', examples: ['101c101c', '101c100c', 'cc'] });
+
+practice('#p1', { id: 'c12-1', src: 'Warm-up · assignment style', q: 'Design a TM that replaces every bit of w by its complement <b>in place</b> (tape <code>w</code>, head on the first bit). It halts after the last bit. What is the cost?',
+  steps: ['Do you need to remember anything between cells? Do you need marks?', 'One state is enough: read, write the opposite, move right.'], figs: [SPEC.flip],
+  answer: '<p>No marks and no shuttle: nothing has to be carried, because each cell is finished the moment it is rewritten. State <code>s</code> loops: <code>0→1,R</code>, <code>1→0,R</code>; on the blank it moves to the accepting state <code>h</code>. Cost: n + 1 moves, O(n). Compare with the NOT in the chapter, which writes the answer <b>after</b> c and therefore needs the mark and shuttle.</p>' });
+practice('#p2', { id: 'c12-2', src: 'Assignment style · decrement', q: 'Tape: a binary number w ≥ 1 with the <b>least significant bit on the left</b>. Design a TM that replaces it by w − 1 in place.',
+  steps: ['Subtracting 1 turns trailing 0s into 1s (borrow) up to the first 1.', 'That first 1 becomes 0 and the borrow stops. With the LSB on the left, "trailing" means "leftmost".'], figs: [SPEC.dec],
+  answer: '<p>State <code>d</code> carries the borrow: on <code>0</code> write 1 and move right (the borrow continues); on <code>1</code> write 0, move right and halt in <code>h</code>. Check: <code>0110</code> (=6, LSB first) → <code>1010</code> (=5). The input 0 (all zeros) has no first 1, so it falls off into a blank with no arrow and rejects; the question promises w ≥ 1.</p>' });
+practice('#p3', { id: 'c12-3', src: 'Assignment style · increment', q: 'Same layout (LSB on the left, in place). Design a TM that adds 1. Where does the extra bit go on <code>11</code> (3 + 1)?',
+  steps: ['Mirror image of the decrement: 1s become 0 while the carry continues.', 'If the carry runs off the right end of w it meets a blank: write the new top bit there.'], figs: [SPEC.inc2],
+  answer: '<p><code>i</code>: on 1 write 0, move right (carry continues). On 0 write 1 and halt. On the blank write 1 and halt (the carry became a new top bit; the LSB-first string simply grows to the right). <code>11</code> → <code>001</code> (that is 100 = 4). Contrast with the chapter\'s <code>#N</code> version, which has the MSB on the left and must walk to the right end first.</p>' });
+practice('#p4', { id: 'c12-4', src: 'TF 2019-20 Q9 · 15 marks', q: 'Design a TM computing the AND of two equal-length binary strings. Tape <code>w₁ c w₂ c</code>. Finish with the AND after the second c. Say exactly what changes from the XOR machine.',
+  steps: ['Which arrows of the XOR loop depend on the operation? Only those that choose t0 or t1.', 'b AND b′ is 1 only when both are 1: so from s0 every arrow goes to t0, and from s1 the result equals b′.'], figs: [SPEC.andLoop],
+  answer: '<p>Everything (pick, shuttle, write, return, tidy) is as for XOR. Only the arrows out of the "find b′" states change: <code>s0: 0→x,R and 1→y,R both to t0</code> (0 AND anything = 0); <code>s1: 0→x,R to t0 and 1→y,R to t1</code> (1 AND b′ = b′). The figure shows the AND loop. Trace <code>10c11c</code>: 1 AND 1 = 1, 0 AND 1 = 0, answer <code>10</code>. For OR: <code>s1</code> goes to t1 on both; <code>s0</code> copies b′.</p>' });
+practice('#p5', { id: 'c12-5', src: 'TF 2021-22 Q9 · 15 marks', q: 'Convert signed-magnitude binary w (most significant bit on the left) to two\'s complement, in place. If the MSB is 0, leave it. If it is 1, scan from the LSB: copy zeros up to the first 1, copy that 1, flip all remaining bits and keep the MSB as 1.',
+  steps: ['The scan goes right to left, but the rule must stop at the sign bit. How can the machine recognise the sign bit? Mark it first.', 'Replace the first bit by S (only if it is 1), run to the right end, then scan left: copy (state c) until a 1, then flip (state f) until S, then restore S to 1.'], figs: [SPEC.tw2],
+  answer: '<p><code>q0</code>: MSB 0 → halt unchanged. MSB 1 → write S, go to <code>g</code>. <code>g</code> runs to the right end. <code>c</code> (copy zeros): <code>0→L</code>; the first <code>1</code> stays and switches to <code>f</code>; reaching <code>S</code> means all magnitude bits were zero: restore S → 1 and halt. <code>f</code> (flip): <code>0→1,L</code>, <code>1→0,L</code>; on S write 1 and halt. Check: <code>1101</code> → S101 → the last 1 is kept, 0 → 1, 1 → 0 → <code>1011</code>.</p>' });
+practice('#p6', { id: 'c12-6', src: 'TF 2006-07 Q10, 2007-08 Q7 · 10 marks', q: 'Design a TM deciding <code>{ 0ⁿ1ⁿ : n ≥ 1 }</code>. Draw the diagram and show the configurations for input <code>0011</code>.',
+  steps: ['Mark and check off again: cross one 0 and one 1 per round.', 'q0 crosses the leftmost 0 (X); q1 runs right to the first 1 and crosses it (Y); q2 returns to the X. When q0 meets a Y, no 0 is left: check that only Y\'s remain.'], figs: [SPEC.anbn],
+  answer: '<p>Each round turns the leftmost 0 into X and the leftmost 1 into Y. When no 0 is left <code>q0</code> sees Y and <code>q3</code> checks that only Y\'s remain up to the blank. Leftover 1s or 0s are rejected by a missing arrow. Configurations for 0011:<br><code>[q0]0011 ⊢ X[q1]011 ⊢ X0[q1]11 ⊢ X[q2]0Y1 ⊢ [q2]X0Y1 ⊢ X[q0]0Y1 ⊢ XX[q1]Y1 ⊢ XXY[q1]1 ⊢ XX[q2]YY ⊢ X[q2]XYY ⊢ XX[q0]YY ⊢ XXY[q3]Y ⊢ XXYY[q3]B ⊢ XXYYB[h]</code>.</p>' });
+practice('#p7', { id: 'c12-7', src: 'TF 2015-16 Q7(a), assignment · 13 marks', q: 'Design a TM deciding <code>{ aⁿbⁿcⁿ : n ≥ 1 }</code>. Briefly describe the working principle.',
+  steps: ['Three blocks, so each round crosses one a, one b and one c.', 'Marks X, Y, Z for a, b, c. Return to the X, step right.'], figs: [SPEC.abc],
+  answer: '<p>Round: <code>a→X</code>, skip a\'s and Y\'s to the first <code>b→Y</code>, skip b\'s and Z\'s to the first <code>c→Z</code>, return left over everything to X, step right. When <code>q0</code> sees Y, no a is left; <code>q4</code> checks only Y\'s and Z\'s remain. Example <code>aabbcc</code>: XaYbZc → XXYYZZ, accept. A missing b or c in a round stops at a missing arrow: reject. Order violations (such as <code>abab</code>) die the same way.</p>' });
+practice('#p8', { id: 'c12-8', src: 'TF 2016-17 Q6(c) · 10 marks', q: 'Define a TM for the strings over {0, 1} with equal numbers of 0s and 1s.',
+  steps: ['Cross off pairs: one 0 and one 1 per round.', 'q0 crosses the first uncrossed symbol and remembers it; then it hunts for an opposite symbol; q3 returns to the left end.'], figs: [SPEC.eq01],
+  answer: '<p>q0 skips X and crosses the first uncrossed symbol: a 0 (go to <code>q1</code>, "need a 1") or a 1 (<code>q2</code>, "need a 0"). q1/q2 skip right to the first opposite symbol, cross it, and <code>q3</code> returns to the left end (the blank). When q0 finds only X\'s to the blank it accepts; if q1 or q2 hits the blank, a symbol had no partner: reject. Example 0110: X110 → XX10 → XXX0 → XXXX: accept.</p>' });
+</script>
+</body>
+</html>

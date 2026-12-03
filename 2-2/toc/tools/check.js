@@ -1,8 +1,8 @@
 // Self-check for the CSE 211 engine: node 2-2/toc/tools/check.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL; this.CF = CF; this.PDA = PDA; this.CP = CP;', ctx);
-const FA = ctx.FA, PL = ctx.PL, CF = ctx.CF, PDA = ctx.PDA, CP = ctx.CP;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL; this.CF = CF; this.PDA = PDA; this.CP = CP; this.TM = TM;', ctx);
+const FA = ctx.FA, PL = ctx.PL, CF = ctx.CF, PDA = ctx.PDA, CP = ctx.CP, TM = ctx.TM;
 const acc = (spec, w) => FA.run(FA.mk(spec), w).ok;
 
 // DFA: contains 11
@@ -428,4 +428,55 @@ for (const w of strs('(a+*)', 5)) assert(CF.trees('E -> E+T | T; T -> T*F | F; F
     for (const p of ps) { const w = L.w(p); assert(L.inL(w), name + ' witness'); for (const sp of CP.splits(w, p)) assert(CP.breaker(L, w, sp) >= 0, name + ' p=' + p + ' split ' + sp); }
 }
 
+// ---------- Turing machines (engine) ----------
+{ const m = TM.mk({ tm: true, start: 's', accept: 'h', t: 's -0→1,R | 1→0,R-> s; s -_→_,R-> h' });
+  assert.strictEqual(TM.compute(m, '0110'), '1001'); assert(m.det);
+  // shorthand label "0,1→R" writes the symbol back; no arrow rejects; a self-loop never halts
+  const sk = TM.mk({ tm: true, start: 'a', accept: 'h', t: 'a -0,1→R-> a; a -c→c,R-> h' });
+  assert.strictEqual(TM.compute(sk, '01c'), '01c'); assert.strictEqual(TM.run(sk, '01x').status, 'reject');
+  assert.strictEqual(TM.run(TM.mk({ tm: true, start: 'a', accept: 'h', t: 'a -_→_,R-> a' }), '', { cap: 50 }).status, 'loop');
+  // nondeterminism: accept strings that contain 101 (guess where it starts)
+  const nd = TM.mk({ tm: true, start: 's', accept: 'h', t: 's -0,1→R-> s; s -1→1,R-> a; a -0→0,R-> b; b -1→1,R-> h' });
+  assert(!nd.det); for (const w of strs('01', 7)) assert.strictEqual(TM.accepts(nd, w), w.includes('101'), 'NTM ' + w);
+  // HMU code of the 2006-07 Q4(c) machine, and the enumeration of binary strings
+  const hm = TM.mk({ tm: true, start: 'q1', accept: 'q2', blank: 'B', t: 'q1 -1→0,R-> q3; q3 -0→1,R-> q1; q3 -1→0,R-> q2; q3 -B→1,L-> q1' });
+  assert.strictEqual(TM.encode(hm).code, ['0100100010100', '0001010100100', '00010010010100', '00010001010010'].join('11'));
+  assert.strictEqual(TM.nth(13), '101'); assert.strictEqual(TM.nth(1), ''); assert.strictEqual(TM.indexOf('101'), 13);
+}
+// ---------- the machines drawn in chapter 12: every function on all binary inputs up to length 5 ----------
+{ const html = fs.readFileSync(path.join(__dirname, '../ch/12-turing-machine-design-binary-operations.html'), 'utf8'), js = html.split('<script>').pop().split('</script>')[0];
+  const noop = () => ({}), pc = vm.createContext({ automaton: noop, tmTrace: noop, tmTable: noop, tryTM: noop, practice: noop, window: {} });
+  vm.runInContext(js + '\n;this.SPEC = SPEC;', pc);
+  const M = {}; for (const k of Object.keys(pc.SPEC)) { M[k] = TM.mk(pc.SPEC[k]); assert(FA.svg(M[k]).includes('<svg'), 'draws ' + k); }
+  const T = (k, w, exp) => assert.strictEqual(TM.compute(M[k], w), exp, k + ' on ' + w);
+  const bitsN = n => n ? Array.from({ length: 2 ** n }, (_, i) => i.toString(2).padStart(n, '0')) : [''];
+  const nb = s => [...s].map(c => 1 - c).join(''), rev = s => [...s].reverse().join('');
+  const tw = s => { let o = '', seen = false; for (const c of s) { o += seen ? 1 - c : c; if (c === '1') seen = true; } return o; };
+  for (let L = 0; L <= 5; L++) for (const w of bitsN(L)) {
+    T('flip', w, nb(w)); T('not', w + 'c', w + 'c' + nb(w));
+    for (const v of bitsN(L)) {
+      const op = f => [...w].map((c, i) => f(+c, +v[i])).join(''), pre = w + 'c' + v + 'c';
+      T('xor', pre, pre + op((a, b) => a ^ b)); T('and', pre, pre + op((a, b) => a & b)); T('or', pre, pre + op((a, b) => a | b)); T('eq', pre, pre + (w === v ? '0' : '1'));
+    }
+    if (!L) continue;
+    T('twos', w + 'c', w + 'c' + tw(w)); T('twosIn', w + 'c', tw(w) + 'c'); T('twosIn', w, tw(w));
+    const val = parseInt(rev(w), 2); // LSB on the left
+    if (val > 0) T('dec', w, rev((val - 1).toString(2).padStart(L, '0')));
+    T('inc2', w, rev((val + 1).toString(2).padStart(L + (val + 1 >= 2 ** L ? 1 : 0), '0')));
+    const N = parseInt(w, 2) + 1; T('inc', '#' + w, N >= 2 ** L ? '1' + '0'.repeat(L) : '#' + N.toString(2).padStart(L, '0'));
+    T('tw2', w, w[0] === '0' ? w : '1' + tw(rev(w.slice(1))).split('').reverse().join('')); // MSB 1: keep it, copy up to the first 1 from the LSB end, flip the rest
+  }
+  for (const w of strs('01', 9)) { assert.strictEqual(TM.accepts(M.anbn, w), /^0+1+$/.test(w) && cnt(w, '0') === cnt(w, '1'), 'anbn ' + w); assert.strictEqual(TM.accepts(M.eq01, w), cnt(w, '0') === cnt(w, '1'), 'eq01 ' + w); }
+  for (const w of strs('abc', 8)) { const t = w.match(/^(a+)(b+)(c+)$/); assert.strictEqual(TM.accepts(M.abc, w), !!t && t[1].length === t[2].length && t[2].length === t[3].length, 'abc ' + w); }
+  assert.strictEqual(TM.run(M.anbn, '0011').path.length - 1, 13); assert.strictEqual(TM.compute(M.not, '10c'), '10c01');
+}
+// ---------- chapter 13: the NTM and the two machines encoded on the page ----------
+{ const html = fs.readFileSync(path.join(__dirname, '../ch/13-tm-variants-simulation-encoding.html'), 'utf8'), js = html.split('<script>').pop().split('</script>')[0];
+  const noop = () => ({}), pc = vm.createContext({ automaton: noop, tmTrace: noop, tmEncode: noop, enumBox: noop, tryTM: noop, practice: noop, window: {} });
+  vm.runInContext(js + '\n;this.SPEC = SPEC;', pc);
+  const ntm = TM.mk(pc.SPEC.ntm); assert(!ntm.det);
+  for (const w of strs('01', 8)) assert.strictEqual(TM.accepts(ntm, w), w.includes('101'), 'ntm ' + w);
+  assert.strictEqual(TM.encode(TM.mk(pc.SPEC.enc2)).code, ['010100100100', '001010010100', '00100100100100', '0010001000100010'].join('11'));
+  assert.strictEqual(TM.encode(TM.mk(pc.SPEC.enc1)).code.length, 13 + 13 + 14 + 14 + 6);
+}
 console.log('toc check: all good');

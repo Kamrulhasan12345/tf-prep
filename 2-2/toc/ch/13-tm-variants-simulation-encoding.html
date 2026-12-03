@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TM variants, simulation, encoding · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part III · Computability</div>
+<h1>TM variants, simulation, encoding</h1>
+<p class="lede">Give the clerk more tapes, or let the clerk guess. Nothing new can be computed: the plain machine can always imitate the fancy one. This chapter is the proofs and "true or false" answers the paper asks, and how a machine becomes a binary string.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li><b>Tracks and state storage</b> are programming tricks, not new models (chapter 12 used both).</li>
+<li><b>Multitape TM</b> (k tapes, k heads) = one-tape TM. Simulate with <b>2k tracks</b>: a track for each tape's contents and a track for each head's marker. Cost: <b>O(n²)</b> for n moves.</li>
+<li><b>Nondeterministic TM (NTM)</b> = deterministic TM. Simulate by searching the <b>tree of computations breadth-first</b> with an address tape. Cost: <b>exponential</b>. Never depth-first.</li>
+<li>A DTM simulates <i>n</i> steps of a real computer in <b>polynomial</b> time. Nobody knows how to simulate <i>n</i> steps of an NTM in polynomial time (that is P = NP).</li>
+<li><b>Encoding:</b> a TM becomes a binary string <code>⟨M⟩</code>; binary strings are listed <i>w₁, w₂, …</i>; so TMs are <b>countable</b> and can be listed <i>M₁, M₂, …</i>. This is the door to chapter 14.</li>
+</ol></div>
+
+<h2>1. A story: bigger clerks, same power</h2>
+<p>The clerk from chapter 12 has one tape and one pencil. Now give the clerk <b>three tapes</b> and a head on each, or a clerk who can <b>split into copies</b> at every decision. Is there now a problem that only the new clerk can solve?</p>
+<p>No. The old clerk can imitate the new one, just <b>slower</b>. The imitation is a trick: store the extra information <b>on the single tape</b>. The word "simulate" means: build a plain machine S that, for every input, gives the same answer as the fancy machine M.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: tracks and state storage (not new models)</h3>
+<p>A <b>multi-track</b> tape: each cell holds a column, say (symbol, tick). One head reads the whole column. Formally this is an ordinary machine whose tape alphabet is the set of columns, Γ′ = Γ₁ × Γ₂ × … So it is not a new model. The x/y marks of chapter 12 were a tick track.</p>
+<p><b>State storage</b>: the state is a pair (control state, remembered symbol), such as <code>r1</code> = "carrying a 1". Finitely many pairs, so still a finite machine.</p>
+<h3>Idea 2: a multitape TM</h3>
+<div class="def"><dl><dt>k-tape TM</dt><dd>k tapes, each with its own head. The input is on tape 1, the others blank. One move depends on the state and the <b>k scanned symbols</b>: <code>δ : Q × Γᵏ → Q × Γᵏ × {L, R, S}ᵏ</code>. It changes state, writes on every tape, and moves each head left, right or stays (S).</dd></dl></div>
+<p>It is a different <i>machine</i>, and it can be faster: the language <code>{ w c wᴿ }</code> takes O(n) with two tapes (copy w to tape 2, then compare going right on tape 1 and left on tape 2), and Θ(n²) on one tape. Same <b>languages</b>, different <b>speed</b>.</p>
+<h3>Idea 3: one tape imitates k tapes (2k tracks)</h3>
+<p>Picture two tapes. On the single tape make <b>four tracks</b>: tape 1's symbols, a ▼ under head 1, tape 2's symbols, a ▼ under head 2.</p>
+<table class="mat"><tr><th>track 1 (tape 1)</th><td>a</td><td>b</td><td>b</td><td>a</td></tr><tr><th>track 2 (head 1)</th><td></td><td></td><td>▼</td><td></td></tr>
+<tr><th>track 3 (tape 2)</th><td>1</td><td>0</td><td>1</td><td></td></tr><tr><th>track 4 (head 2)</th><td>▼</td><td></td><td></td><td></td></tr></table>
+<p>To imitate <b>one move</b> of M, the plain machine S does three things:</p>
+<ol><li><b>Gather.</b> Sweep from the leftmost head marker to the rightmost. At each marker, store the symbol above it <b>in the state</b>. After k markers S knows all k scanned symbols (state storage).</li>
+<li><b>Decide.</b> S now knows M's state and the k symbols, so it knows M's move: new state, k symbols to write, k directions.</li>
+<li><b>Update.</b> Sweep back. At each marker, write the new symbol and move the marker one cell L, R or not at all.</li></ol>
+<p>After n moves of M the heads are at most 2n cells apart, so each simulated move costs O(n) and n moves cost <b>O(n²)</b>. Slower, but polynomial: the same languages.</p>
+<h3>Idea 4: a nondeterministic TM (NTM)</h3>
+<p>An NTM may have <b>several</b> moves for one (state, symbol): <code>δ : Q × Γ → P(Q × Γ × {L, R})</code>. It <b>accepts</b> if <b>some</b> sequence of choices reaches an accepting state. The computations form a <b>tree</b>: the root is the start configuration, children are the possible next configurations.</p>
+<p>Here is an NTM that accepts strings over {0, 1} containing <code>101</code>. It skips along; at a 1 it <b>guesses</b> "this is the start of 101" and checks the next two cells. Wrong guesses die. Two arrows leave <code>s</code> on 1.</p>
+<div id="f1"></div><div id="t1"></div>
+<p>The widget explores all branches at once and shows the accepting one. The caption says how many configurations it had to explore.</p>
+<h3>Idea 5: the DTM that imitates the NTM</h3>
+<ol><li>Tape 1 holds the input and is never changed. Tape 2 is a work tape. Tape 3 holds an <b>address</b>: a string over {1, …, b}, where b is the largest number of choices in any move. Address <code>2 1 3</code> means "at step 1 take choice 2, at step 2 choice 1, at step 3 choice 3".</li>
+<li>Copy tape 1 to tape 2. Simulate N on tape 2, using tape 3 to pick the choice at each step. If the address runs out, or a choice does not exist, or N rejects: go to step 4. If N accepts: accept.</li>
+<li>(step 4) Replace the address by the <b>next string in shortlex order</b> (shortest first, then alphabetical) and go to step 2.</li></ol>
+<p>Shortlex visits all addresses of length d before any of length d + 1. That is <b>breadth-first search</b> of the tree. Why not depth-first? An NTM may have an <b>infinite branch</b>; depth-first would follow it forever and never reach an accepting node on another branch. Cost: up to bᵈ addresses at depth d, so <b>exponential</b>.</p>
+<h3>Idea 6: small facts the paper asks</h3>
+<table class="mat"><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Can a TM write the blank?</td><td>Yes. B ∈ Γ, and writing it erases.</td></tr>
+<tr><td>Can Γ equal Σ?</td><td>No. The blank is in Γ and not in Σ.</td></tr>
+<tr><td>Can the head stay in place for two steps?</td><td>Yes: at the left end of a one-way tape a left move does not move it; and with an S move at any time.</td></tr>
+<tr><td>Can a TM have just one state?</td><td>No (Sipser: q_accept ≠ q_reject, so at least 2).</td></tr>
+<tr><td>Can a TM never stop?</td><td>Yes. Example: on every symbol move right forever.</td></tr></table>
+<p><b>Left end of the tape.</b> In Sipser's model a left move at the leftmost cell leaves the head there. Two ways to recognise the end: write an <b>end marker</b> in cell 1 (shift the input one cell right first), or <b>test move</b>: mark the cell, move left, and if the mark is still under the head the head did not move.</p>
+<p><b>Two-way vs one-way tape.</b> Equivalent: fold the two-way tape at cell 0 into two tracks of a one-way tape. The state remembers which track; on the lower track left and right are swapped; a left-end marker switches tracks.</p>
+<h3>Idea 7: a TM imitates a real computer</h3>
+<p>(HMU §8.6.) Model the computer as memory words with addresses, a program counter, and instructions that each lengthen a word by at most one bit. A multitape TM keeps: tape 1 = memory as <code>#address▼value#</code> pairs; tape 2 = the instruction counter; tape 3 = the memory address register; tape 4 = the input; tape 5 = scratch. One instruction: find the address on tape 1, fetch, operate, write back, update the counter. After n instructions every word has O(n) bits, so one instruction costs polynomial time. <b>Polynomial on a TM = polynomial on a real computer.</b> This is why P can be defined with TMs.</p>
+<h3>Idea 8: enumerators</h3>
+<p>An <b>enumerator</b> is a TM with a printer: it prints strings, in any order, repetitions allowed, possibly forever. <b>A language is RE iff some enumerator prints exactly its strings.</b> (⇐) Given a recogniser M, the enumerator runs M on all strings w₁, w₂, … <b>dovetailed</b> (round i: run M on w₁…wᵢ for i steps) and prints each string when M accepts it. (⇒) Given an enumerator E, the recogniser runs E and accepts w if w is ever printed.</p>
+
+<h2>3. Encoding a machine as a binary string</h2>
+<p>A program is just text, and a TM description is a finite text too, so it can be written in 0s and 1s and given to <b>another machine as input</b>. The standard code (HMU) is:</p>
+<div class="def"><dl><dt>Code of a TM</dt><dd>Number the states q₁ (start), q₂ (the accepting state), q₃, …; tape symbols X₁ = 0, X₂ = 1, X₃ = B (blank), …; directions D₁ = L, D₂ = R. The move <code>δ(qᵢ, Xⱼ) = (qₖ, Xₗ, Dₘ)</code> is written <b>0ⁱ 1 0ʲ 1 0ᵏ 1 0ˡ 1 0ᵐ</b>. The whole machine is the codes of its moves joined by <b>11</b>: <code>C₁ 11 C₂ 11 … 11 Cₙ</code>. Written <b>⟨M⟩</b>.</dd></dl></div>
+<p>A single 1 separates the five numbers, and no two 1s are adjacent inside a move. So <code>11</code> can only mean "next move". (For an input w the pair is written <code>⟨M⟩111w</code>: three 1s mark the boundary.) Here is the code of the machine from TF 2006-07 Q4(c), built by the widget, one move per row:</p>
+<div id="e1"></div>
+<h3>Listing all binary strings: w₁, w₂, …</h3>
+<p>Order the strings by length, then alphabetically: ε, 0, 1, 00, 01, 10, 11, 000, … Call the i-th <b>wᵢ</b>. Trick: <b>1 followed by wᵢ is i written in binary</b>. So w₁₃: 13 = 1101, drop the leading 1, w₁₃ = <code>101</code>. Try it either way:</p>
+<div id="en1"></div>
+<h3>The list of all machines: M₁, M₂, …</h3>
+<p>Every binary string w<sub>i</sub> is either a valid code of some TM or not. Let <b>Mᵢ</b> be the TM whose code is wᵢ; if wᵢ is not a valid code, Mᵢ is the machine with <b>no moves</b> (it accepts nothing). So M₁, M₂, M₃, … lists every TM. <b>The set of TMs is countable</b>: every TM has a code, and different TMs have different codes, so TMs map one-to-one into the countable set {0, 1}*.</p>
+
+<h2>4. Worked answers from past papers</h2>
+<div class="exam"><div class="exam-src">TF 2023-24 Q10, 2019-20 Q10(b), 2012-13 Q3(a), CT-4 Q1(b) · 7 to 15 marks</div>
+<div class="exam-q"><p>What is a multitape TM? Explain how a one-tape TM with multiple tracks and state storage simulates it.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Multitape TM.</b> k tapes with k independent heads; <code>δ : Q × Γᵏ → Q × Γᵏ × {L, R, S}ᵏ</code>; the input is on tape 1, the others blank.</p>
+<p><b>Simulation.</b> S has <b>2k tracks</b>: track 2i−1 holds tape i, track 2i holds a marker ▼ under the position of head i (the "state storage" is where the scanned symbols are kept). To simulate one move of M:</p>
+<ol><li><b>Gather.</b> Sweep from the leftmost to the rightmost head marker; at each ▼ store the symbol above it in the state, and count markers so S knows all k have been found. The state of S is M's state plus k symbols: finitely many possibilities.</li>
+<li><b>Decide.</b> S computes M's move from δ: new state, k symbols, k directions.</li>
+<li><b>Update.</b> Sweep back; at each marker write the new symbol and move the marker.</li>
+<li>If M accepts (rejects), S accepts (rejects).</li></ol>
+<p><b>Correctness and cost.</b> The tracks mirror M's tapes at every moment, so S accepts exactly L(M). After n moves of M the head markers are at most 2n apart, so a simulated move costs O(n) and n moves cost O(n²). One tape is only polynomially slower; hence <b>every multitape TM has an equivalent one-tape TM</b>.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q10, Jan 2020 Q10, 2021-22 Q10, 2022-23 Q11, 2024-25 Q5 · true or false, 7 to 8 marks each</div>
+<div class="exam-q"><p>Justify true or false. (A) A one-tape TM with multiple tracks (and state storage) can simulate a multitape TM. (B) A deterministic TM can simulate n moves of a conventional computer in P(n) moves for a polynomial P. (C) A conventional computer (or a DTM) can simulate n moves of a nondeterministic TM in polynomially many moves.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<table class="mat"><tr><th>Statement</th><th>Verdict</th><th>One-line reason</th></tr>
+<tr><td>A. one tape + tracks simulates multitape</td><td><b>True</b></td><td>2k tracks, gather and update sweeps; O(n²) for n moves.</td></tr>
+<tr><td>B. DTM simulates a computer polynomially</td><td><b>True</b></td><td>Words stay O(n) bits after n instructions; each instruction is a polynomial search of the memory tape.</td></tr>
+<tr><td>C. polynomial simulation of an NTM</td><td><b>Not known; believed false</b></td><td>The simulation explores bⁿ branches (exponential). A polynomial one would put NP inside P, i.e. P = NP, which is open.</td></tr></table>
+<p><b>What to write.</b> Say the verdict first, then the construction in 3 lines, then the cost. For C, say: "As far as is known, false. The known simulation is breadth-first and exponential. A polynomial one would imply P = NP." The papers pair them: 2022-23 asks B and C; 2021-22 asks A and C; Jan 2020 asks A and B; 2017-18 asks A, B and C.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2014-15 Q7(c), 2013-14 Q3(c), 2012-13 Q4(b) · 7 to 9 marks</div>
+<div class="exam-q"><p>Show that every nondeterministic TM has an equivalent deterministic TM.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>A DTM is a special NTM, so one direction is trivial. Let N be an NTM and b its largest number of choices. The computations of N on w form a tree; N accepts iff some node is accepting.</p>
+<p><b>D (3 tapes).</b> Tape 1: input, never changed. Tape 2: a copy used to run one branch. Tape 3: an address string over {1…b}. D starts with address ε and repeats: copy tape 1 to tape 2; run N on tape 2 taking the choice named by the next address symbol; if N accepts, D accepts; if the address ends, a choice does not exist or N rejects, replace the address by the next string in <b>shortlex</b> order. Then convert the 3-tape D to one tape (previous answer).</p>
+<p><b>Why it works.</b> If N accepts, some accepting node is at a finite depth d; D reaches its address after finitely many tries. If N does not accept, D never accepts. So L(D) = L(N). <b>Why breadth-first:</b> a depth-first search could follow an infinite branch forever. <b>Cost:</b> up to bᵈ branches, so exponential: same power, not the same speed.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2006-07 Q4(c), 2011-12 Q1(c) · 5 to 8 marks</div>
+<div class="exam-q"><p>Encode the TM M = ({q₁, q₂, q₃}, {0, 1}, {0, 1, B}, δ, q₁, B, {q₂}) with δ(q₁, 1) = (q₃, 0, R); δ(q₃, 0) = (q₁, 1, R); δ(q₃, 1) = (q₂, 0, R); δ(q₃, B) = (q₁, 1, L). Then show that the set of TMs is countable.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>X₁ = 0, X₂ = 1, X₃ = B; D₁ = L, D₂ = R. Move δ(qᵢ, Xⱼ) = (qₖ, Xₗ, Dₘ) is 0ⁱ10ʲ10ᵏ10ˡ10ᵐ.</p>
+<table class="mat"><tr><th>move</th><th>(i, j, k, l, m)</th><th>code</th></tr>
+<tr><td>δ(q₁, 1) = (q₃, 0, R)</td><td>1, 2, 3, 1, 2</td><td><code>0100100010100</code></td></tr>
+<tr><td>δ(q₃, 0) = (q₁, 1, R)</td><td>3, 1, 1, 2, 2</td><td><code>0001010100100</code></td></tr>
+<tr><td>δ(q₃, 1) = (q₂, 0, R)</td><td>3, 2, 2, 1, 2</td><td><code>00010010010100</code></td></tr>
+<tr><td>δ(q₃, B) = (q₁, 1, L)</td><td>3, 3, 1, 2, 1</td><td><code>00010001010010</code></td></tr></table>
+<p>⟨M⟩ = C₁ 11 C₂ 11 C₃ 11 C₄ (the widget in section 3 prints the joined string).</p>
+<p><b>Countable.</b> The map M ↦ ⟨M⟩ is one-to-one into {0, 1}*, and {0, 1}* is countable (list it by length, then alphabetically: ε, 0, 1, 00, …). Keep the strings that are valid codes: this lists every TM as M₁, M₂, …</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2009-10 Q13(c) · 11 marks</div>
+<div class="exam-q"><p>Describe a universal TM with an example.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>A <b>universal TM U</b> takes ⟨M, w⟩ = ⟨M⟩111w and simulates M on w: U accepts iff M accepts w. So L(U) = L<sub>u</sub> = A<sub>TM</sub> (chapter 14). It is the model of a stored-program computer: the program ⟨M⟩ is data.</p>
+<p><b>Construction (multitape, then one tape).</b> Tape 1: the input ⟨M⟩111w, the program. Tape 2: M's tape, each symbol Xⱼ written as 0ʲ and separated by 1s; copy w here first. Tape 3: M's current state qᵢ as 0ⁱ. One step: read the state 0ⁱ (tape 3) and the symbol 0ʲ (tape 2); search tape 1 for a move that starts <code>0ⁱ 1 0ʲ 1</code>; write its new state on tape 3 and new symbol on tape 2 (shift if the length changes); move head 2. No matching move: M halts, U halts. State q₂: U accepts.</p>
+<p><b>Example.</b> M has the single move δ(q₁, 1) = (q₂, 0, R), code <code>0 1 00 1 00 1 0 1 00</code>. Input ⟨M⟩111 1: U writes <code>00</code> (the symbol 1) on tape 2 and <code>0</code> (q₁) on tape 3, finds the move, writes state <code>00</code> (q₂), and since q₂ accepts, U accepts, as M does.</p>
+</div></details></div>
+
+<h2>Exam mode</h2>
+<p>TM models are on <b>every</b> paper: two "true or false" statements, or one short proof. Learn the three proofs (multitape, NTM, computer) in three lines each, and the verdict table above.</p>
+<div class="write"><h4>What to write · a simulation proof</h4><ol>
+<li><b>Define both machines</b> in one line each (what is different).</li>
+<li><b>Say the trick:</b> 2k tracks (multitape); breadth-first search with an address tape (NTM); memory as an address-value list (computer).</li>
+<li><b>Walk through one step</b> of the simulation: gather, decide, update.</li>
+<li><b>Correctness:</b> accepts exactly the same strings. Mention why BFS and not DFS for the NTM.</li>
+<li><b>Cost:</b> O(n²) for multitape, exponential for NTM, polynomial for a computer.</li></ol></div>
+<div class="write"><h4>What to write · encode a TM</h4><ol>
+<li>Name the numbering: states qᵢ, X₁=0, X₂=1, X₃=B, D₁=L, D₂=R.</li>
+<li>One row per move: (i, j, k, l, m) and the code 0ⁱ10ʲ10ᵏ10ˡ10ᵐ.</li>
+<li>Join with 11. Check: no 11 inside a move, every block of 0s has length ≥ 1.</li></ol></div>
+
+<h2>Test it yourself</h2>
+<p>The 101 NTM: try <code>0101</code>, <code>1100</code>, <code>111010</code> and the empty string. Then press "Step through it" on one that is accepted.</p>
+<div id="try1"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>"Multitape is more powerful."</b> No: same languages. It can be <i>faster</i>.</li>
+<li><b>"An NTM can compute things a DTM cannot."</b> No: same languages, exponential slowdown for the simulation.</li>
+<li><b>Depth-first</b> for the NTM simulation. Must be breadth-first, or shortlex addresses.</li>
+<li><b>Saying a computer simulates an NTM in polynomial time is "true".</b> It is an open problem, believed false.</li>
+<li><b>Mixing the encoding order</b> (i, j, k, l, m): state, symbol read, new state, symbol written, direction.</li>
+<li><b>Forgetting the empty tape cases:</b> the blank is X₃; its code is 000.</li>
+<li><b>Writing 111 inside ⟨M⟩.</b> It never occurs there: 11 separates moves, and each move has single 1s.</li>
+<li><b>Tracks vs tapes.</b> Tracks: one head, a column per cell. Tapes: k heads.</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>Tracks and state storage are tricks. Multitape and nondeterminism add speed or convenience, never new languages.</li>
+<li>Multitape → one tape: 2k tracks, gather / decide / update, O(n²).</li>
+<li>NTM → DTM: BFS of the computation tree with a shortlex address tape; exponential. Never DFS.</li>
+<li>DTM imitates a computer in polynomial time; imitating an NTM in polynomial time would give P = NP.</li>
+<li>⟨M⟩: each move 0ⁱ10ʲ10ᵏ10ˡ10ᵐ, moves joined by 11, input after 111. wᵢ: 1wᵢ = i in binary. TMs are countable.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+// every machine drawn on this page; tools/check.js loads this table and tests each one against its function
+const SPEC = {
+  ntm: { tm: true, start: 's', accept: 'h', t: 's -0,1→R-> s; s -1→1,R-> a; a -0→0,R-> b; b -1→1,R-> h', pos: { s: [0, 0], a: [1.4, 0], b: [2.8, 0], h: [4.2, 0] } },
+  enc1: { tm: true, start: 'q1', accept: 'q2', blank: 'B', t: 'q1 -1→0,R-> q3; q3 -0→1,R-> q1; q3 -1→0,R-> q2; q3 -B→1,L-> q1' },
+  enc2: { tm: true, start: 'q1', accept: 'q3', blank: 'B', t: 'q1 -0→1,R-> q2; q2 -0→0,R-> q2; q2 -1→1,R-> q2; q2 -B→B,L-> q3' },
+};
+automaton('#f1', SPEC.ntm);
+tmTrace('#t1', SPEC.ntm, '01101', { fig: true });
+tmEncode('#e1', SPEC.enc1);
+enumBox('#en1');
+tryTM('#try1', SPEC.ntm, { alpha: '01', examples: ['0101', '1100', '111010', ''] });
+
+practice('#p1', { id: 'c13-1', src: 'TF 2006-07 Q4(c), style · 5 marks', q: 'Encode M = ({q₁, q₂, q₃}, {0, 1}, {0, 1, B}, δ, q₁, B, {q₃}) with δ(q₁, 0) = (q₂, 1, R); δ(q₂, 0) = (q₂, 0, R); δ(q₂, 1) = (q₂, 1, R); δ(q₂, B) = (q₃, B, L). Then say what M does.',
+  steps: ['For each move, find (i, j, k, l, m): state number, symbol number (0 = 1, 1 = 2, B = 3), new state, written symbol, direction (L = 1, R = 2).', 'Write each as 0ⁱ10ʲ10ᵏ10ˡ10ᵐ, then join with 11.'],
+  answer: '<p>(1,1,2,2,2) → <code>010100100100</code>; (2,1,2,1,2) → <code>001010010100</code>; (2,2,2,2,2) → <code>00100100100100</code>; (2,3,3,3,1) → <code>0010001000100010</code>. ⟨M⟩ = these four joined by <code>11</code>. The machine turns a leading 0 into 1, then runs right to the blank and steps back, accepting.</p>' });
+practice('#p2', { id: 'c13-2', src: 'TF 2006-07 Q3(c) · 5 marks', q: 'What is meant by an enumeration of binary strings? Find the 13th binary string.',
+  steps: ['List by length, then alphabetically, starting at the empty string.', 'Shortcut: write 13 in binary and drop the leading 1.'],
+  answer: '<p>The listing w₁ = ε, w₂ = 0, w₃ = 1, w₄ = 00, w₅ = 01, w₆ = 10, w₇ = 11, w₈ = 000, w₉ = 001, w₁₀ = 010, w₁₁ = 011, w₁₂ = 100, w₁₃ = <b><code>101</code></b>. Check: 13 = 1101 in binary; drop the leading 1. Every binary string appears exactly once, which is why binary strings (and so TMs) are countable.</p>' });
+practice('#p3', { id: 'c13-3', src: 'TF 2022-23 Q11, 2021-22 Q10 · 15 marks', q: 'True or false, with justification. (i) A deterministic TM can simulate n moves of a conventional computer in polynomially many moves. (ii) A conventional computer can simulate n moves of an NTM in polynomially many moves.',
+  steps: ['(i): how large can a word be after n instructions?', '(ii): how many branches does a breadth-first search have after n moves? What would a polynomial simulation mean for P and NP?'],
+  answer: '<p><b>(i) True.</b> Each instruction lengthens a word by at most a bit, so after n instructions words, addresses and the used memory are O(n) bits. A multitape TM (tapes: memory as address-value list, instruction counter, address register, input, scratch) executes one instruction in polynomial time by searching and copying; converting to one tape squares the time. <b>(ii) Not known; believed false.</b> The known simulation explores up to bⁿ branches, exponential. A polynomial one would put NP in P, so P = NP, which nobody has proved.</p>' });
+practice('#p4', { id: 'c13-4', src: 'TF 2023-24 Q10 · 15 marks', q: 'What is a multitape TM? Explain how a one-tape TM with multiple tracks and state storage simulates it. How many tracks for a 3-tape machine, and what is the cost?',
+  steps: ['Two tracks per tape: content and head marker.', 'Three phases per simulated move: gather, decide, update.'],
+  answer: '<p>3 tapes need <b>6 tracks</b> (3 contents, 3 head markers). Gather: sweep over the heads storing the 3 scanned symbols in the state; decide using δ; update: sweep back writing symbols and moving markers. Cost O(n²) for n moves, since heads are at most 2n apart. Full wording in section 4.</p>' });
+practice('#p5', { id: 'c13-5', src: 'TF 2013-14 Q3(c) · 9 marks', q: 'Show that every nondeterministic TM has an equivalent deterministic TM. Why must the search be breadth-first?',
+  steps: ['Three tapes: input, work, address.', 'Which order of visiting a tree never gets stuck on an infinite branch?'],
+  answer: '<p>Three-tape D: input, work tape, and an address over {1…b}. Run N along the address; on accept, accept; otherwise take the next address in shortlex order. Shortlex = all of length d before length d + 1 = breadth-first. Depth-first can descend an infinite branch forever and miss an accepting node elsewhere. If N accepts, the accepting node is at finite depth d, so D finds it; if not, D never accepts. Time up to bᵈ: exponential.</p>' });
+practice('#p6', { id: 'c13-6', src: 'TF 2013-14 Q3(a) · 7 marks', q: 'Answer with reasoning: (i) Can a TM write the blank symbol? (ii) Can the tape alphabet equal the input alphabet? (iii) Can the head stay at the same cell in two successive steps? (iv) Can a TM have just one state?',
+  steps: ['Recall the definition: where does the blank live, Γ or Σ?'],
+  answer: '<p>(i) <b>Yes</b>: B ∈ Γ and δ may write any symbol of Γ (erasing). (ii) <b>No</b>: B ∈ Γ but B ∉ Σ, so Σ ⊊ Γ. (iii) <b>Yes</b>: at the leftmost cell a left move leaves the head in place (and with an S move at any time). (iv) <b>No</b> (Sipser\'s definition): q_accept ≠ q_reject, so at least two states.</p>' });
+practice('#p7', { id: 'c13-7', src: 'TF 2011-12 Q2(b) · 8 marks', q: 'Show that a language is recognised by a TM with a two-way infinite tape iff it is recognised by a TM with a one-way infinite tape.',
+  steps: ['One direction: write a wall in the cell left of the input.', 'Other direction: fold the two-way tape at cell 0 into two tracks.'],
+  answer: '<p><b>One-way ⇒ two-way:</b> the two-way machine first writes a marker in the cell left of the input and treats it as a wall (a left move onto it is followed by an immediate right move). <b>Two-way ⇒ one-way:</b> fold the tape at cell 0: upper track holds cells 0, 1, 2, …, lower track holds cells −1, −2, …, with an end marker in the first column. The state remembers which track the head is on; on the lower track left and right are swapped; at the end marker it switches track. Each simulated step takes one or two steps, same language.</p>' });
+</script>
+</body>
+</html>

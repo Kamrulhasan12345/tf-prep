@@ -20,7 +20,7 @@ const BOOK = {
       ["ch/09-pda-design-patterns.html", "PDA design patterns", "2.2"],
       ["ch/10-cfg-to-pda-pda-to.html", "CFG to PDA, PDA to CFG, DPDA", "2.2, 2.4"],
       ["ch/11-pumping-lemma-for-cfls.html", "Pumping lemma for CFLs", "2.3"] ] },
-    { title: "Part III \u00b7 Computability", soon: true, chapters: [
+    { title: "Part III \u00b7 Computability", chapters: [
       ["ch/12-turing-machine-design-binary-operations.html", "Turing machine design (binary operations)", "3.1"],
       ["ch/13-tm-variants-simulation-encoding.html", "TM variants, simulation, encoding", "3.2\u20133.3"],
       ["ch/14-decidability.html", "Decidability: RE, recursive, diagonalization, halting", "4"] ] },

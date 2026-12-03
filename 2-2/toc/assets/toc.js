@@ -1,4 +1,4 @@
-// CSE 211 widgets: automaton drawing, string traces, "try it", subset construction, practice cards.
+// CSE 211 widgets: automaton drawing, string traces, "try it", subset construction, pumping games, CFG and PDA tools, Turing machines (tape trace, table, binary code), diagonal table, practice cards.
 // FA is a pure object (no DOM) so tools/check.js can load it with node's vm.
 //
 // Spec format (compact):  { start:'q0', accept:'q2,q3', t:'q0 -a,b-> q1; q1 -ε-> q2', pos:{q0:[0,0]}, down:['q1'] }
@@ -117,7 +117,7 @@ const FA = (() => {
       const da = Math.hypot(cx - a.x, cy - a.y), db = Math.hypot(cx - b.x, cy - b.y);
       const sx = a.x + (cx - a.x) / da * R, sy = a.y + (cy - a.y) / da * R, ex = b.x + (cx - b.x) / db * (R + 1), ey = b.y + (cy - b.y) / db * (R + 1);
       edges += `<path class="ed" marker-end="url(#m-fg)" d="M${f(sx)},${f(sy)} Q${f(cx)},${f(cy)} ${f(ex)},${f(ey)}"/>`;
-      const px = (sx + 2 * cx + ex) / 4, py = (sy + 2 * cy + ey) / 4;
+      const lt = (m.lt || {})[e.from + '>' + e.to] ?? .5, px = (1 - lt) * (1 - lt) * sx + 2 * lt * (1 - lt) * cx + lt * lt * ex, py = (1 - lt) * (1 - lt) * sy + 2 * lt * (1 - lt) * cy + lt * lt * ey; // lt: where along the arrow the label sits (default the middle)
       const s = c !== 0 ? Math.sign(c) : (Math.abs(ny) > .3 ? (ny > 0 ? -1 : 1) : (nx > 0 ? 1 : -1));
       const d = m.pda ? 12 + (e.syms.length - 1) * 8 : 12;
       labels += lab(f(px + nx * s * d), f(py + ny * s * d), e, 0);
@@ -566,10 +566,88 @@ const CP = (() => {
   return { langs, legal, parts, pump, splits, breaker };
 })();
 
+// ---------- Turing machines (pure) ----------
+// Label "a→b,D": read a, write b, move D (L, R or S). Shorthand "a,b,c→D": read any of them, write the same symbol, move D.
+// Spec: { tm:true, start, accept:'h', reject:'', blank:'_', t:'q0 -0→x,R | 1→y,R-> r0' }.
+// The tape is infinite in both directions (HMU and the simulator; Sipser's stops at the left end). No arrow for (state, symbol) = halt and reject.
+const TM = (() => {
+  const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
+  function mk(o) {
+    const states = [], add = s => { if (s && !states.includes(s)) states.push(s); };
+    list(o.states).forEach(add); add(o.start);
+    const edges = [], by = {}, rules = {}, blank = o.blank || '_';
+    for (const part of String(o.t || '').split(';')) {
+      if (!part.trim()) continue;
+      const g = part.trim().match(/^(\S+)\s+-(.*?)->\s*(\S+)$/);
+      if (!g) throw new Error('bad edge: ' + part);
+      add(g[1]); add(g[3]);
+      const key = g[1] + '\u0000' + g[3];
+      let e = by[key]; if (!e) { e = by[key] = { from: g[1], to: g[3], syms: [] }; edges.push(e); }
+      for (const lab of g[2].split('|')) {
+        const L = lab.trim();
+        let m1, reads, w, d;
+        if ((m1 = L.match(/^(\S)\s*→\s*(\S)\s*,\s*([LRS])$/))) { reads = [m1[1]]; w = m1[2]; d = m1[3]; e.syms.push(`${reads[0]}→${w},${d}`); }
+        else if ((m1 = L.match(/^(\S(?:\s*,\s*\S)*)\s*→\s*([LRS])$/))) { reads = m1[1].split(',').map(s => s.trim()); w = null; d = m1[2]; e.syms.push(`${reads.join(',')}→${d}`); }
+        else throw new Error('bad label: ' + L);
+        for (const a of reads) (rules[g[1] + '\u0000' + a] = rules[g[1] + '\u0000' + a] || []).push({ from: g[1], read: a, to: g[3], w: w === null ? a : w, d });
+      }
+    }
+    list(o.accept).forEach(add); list(o.reject).forEach(add);
+    // pda:true only tells the drawing code to stack several labels on one arrow
+    return { states, start: o.start, accept: list(o.accept), reject: list(o.reject), edges, pos: o.pos || {}, down: o.down || [], pda: true, tm: true, rules, blank, lt: o.lt || {}, det: Object.values(rules).every(r => r.length === 1) };
+  }
+  const symAt = (c, B) => { const k = c.p - c.lo; return k >= 0 && k < c.cells.length ? c.cells[k] : B; };
+  function stepCfg(c, r, B) {
+    const cells = c.cells.slice(); let lo = c.lo, k = c.p - lo;
+    if (k < 0) { cells.unshift(...Array(-k).fill(B)); lo += k; k = 0; }
+    while (k >= cells.length) cells.push(B);
+    cells[k] = r.w;
+    return { q: r.to, cells, lo, p: c.p + (r.d === 'R' ? 1 : r.d === 'L' ? -1 : 0), rule: r };
+  }
+  // trimmed tape contents (blanks at both ends cut off, blanks inside kept as the blank symbol)
+  const tape = (c, B) => { let a = 0, b = c.cells.length; while (a < b && c.cells[a] === B) a++; while (b > a && c.cells[b - 1] === B) b--; return c.cells.slice(a, b).join(''); };
+  // breadth-first over configurations (a deterministic machine has just one). status: accept | reject | loop (hit the step or size cap).
+  function run(m, input, o = {}) {
+    const cap = o.cap || 6000, B = m.blank;
+    const nodes = [{ q: m.start, cells: [...input], lo: 0, p: 0, rule: null, par: -1, d: 0 }];
+    const chain = i => { const a = []; for (; i >= 0; i = nodes[i].par) a.unshift(nodes[i]); return a; };
+    let deepest = 0;
+    for (let i = 0; i < nodes.length; i++) {
+      const c = nodes[i];
+      if (c.d > nodes[deepest].d) deepest = i;
+      if (m.accept.includes(c.q)) return { status: 'accept', ok: true, path: chain(i), nodes: nodes.length, tape: tape(c, B) };
+      if (m.reject.includes(c.q)) continue;
+      for (const r of m.rules[c.q + '\u0000' + symAt(c, B)] || []) {
+        if (nodes.length >= cap) return { status: 'loop', ok: false, path: chain(deepest), nodes: nodes.length, tape: tape(nodes[deepest], B) };
+        const n = stepCfg(c, r, B); n.par = i; n.d = c.d + 1; nodes.push(n);
+      }
+    }
+    return { status: 'reject', ok: false, path: chain(deepest), nodes: nodes.length, tape: tape(nodes[deepest], B) };
+  }
+  const accepts = (m, w, o) => run(m, w, o).ok;
+  const compute = (m, w, o) => { const r = run(m, w, o); return r.ok ? r.tape : null; };
+  const alphabet = m => [...new Set(Object.values(m.rules).flat().map(r => r.read).filter(a => a !== m.blank))].sort();
+
+  // HMU binary code of a machine. States q1, q2, ...; tape symbols X1 = 0, X2 = 1, X3 = blank, then others; directions L = 1, R = 2.
+  // delta(q_i, X_j) = (q_k, X_l, D_m) is written 0^i 1 0^j 1 0^k 1 0^l 1 0^m; the codes are joined with 11.
+  function encode(m) {
+    const seen = ['0', '1', m.blank], sym = s => { let i = seen.indexOf(s); if (i < 0) { seen.push(s); i = seen.length - 1; } return i + 1; };
+    const st = s => { const t = String(s).match(/^q(\d+)$/); return t ? +t[1] : m.states.indexOf(s) + 1; };
+    const rows = Object.values(m.rules).flat().map(r => ({ r, n: [st(r.from), sym(r.read), st(r.to), sym(r.w), r.d === 'L' ? 1 : 2] }));
+    rows.sort((a, b) => a.n[0] - b.n[0] || a.n[1] - b.n[1]);
+    rows.forEach(x => { x.code = x.n.map(k => '0'.repeat(k)).join('1'); });
+    return { rows, code: rows.map(x => x.code).join('11') };
+  }
+  // enumeration of binary strings: w_i is the string for which 1 w_i is i written in binary (w_1 = ε, w_2 = 0, w_3 = 1, w_4 = 00, ...)
+  const nth = i => i.toString(2).slice(1);
+  const indexOf = w => parseInt('1' + w, 2);
+  return { mk, run, accepts, compute, alphabet, encode, nth, indexOf, symAt };
+})();
+
 // ---------- widgets (browser only) ----------
 if (typeof document !== 'undefined') {
   const host = sel => typeof sel === 'string' ? document.querySelector(sel) : sel;
-  const norm = spec => spec.edges ? spec : spec.pda ? PDA.mk(spec) : FA.mk(spec);
+  const norm = spec => spec.edges ? spec : spec.tm ? TM.mk(spec) : spec.pda ? PDA.mk(spec) : FA.mk(spec);
 
   // 1. automaton(sel, spec, {hl}): draw a machine
   window.automaton = function automaton(sel, spec, o = {}) {
@@ -930,6 +1008,126 @@ if (typeof document !== 'undefined') {
     });
     ins.forEach(e => e.addEventListener('input', redraw)); gp.addEventListener('input', reset); sel1.addEventListener('change', reset);
     reset();
+    return h;
+  };
+
+  // ---------- Turing-machine widgets: tape + head + state, a table, a "type any input" box, binary codes, enumeration, diagonal table, quiz ----------
+  const dispSym = s => s;
+  // window of tape cells shared by every step of a run, so the frames do not jump around
+  const tapeWindow = path => {
+    let a = Infinity, b = -Infinity;
+    for (const c of path) { a = Math.min(a, c.p, c.lo); b = Math.max(b, c.p, c.lo + c.cells.length - 1); }
+    return [a - 1, b + 1];
+  };
+  const tapeHtml = (m, c, win, prev) => {
+    let h = '';
+    for (let p = win[0]; p <= win[1]; p++) {
+      const here = p === c.p, v = TM.symAt({ ...c, p }, m.blank);
+      const wrote = prev && c.rule && p === prev.p; // the cell the head just left is the one that was written
+      h += `<div class="tcell"><div class="hm">${here ? `${c.q}<i>▼</i>` : ''}</div><div class="tc${here ? ' hd' : ''}${wrote ? ' wr' : ''}${v === m.blank ? ' blank' : ''}">${dispSym(v)}</div></div>`;
+    }
+    return `<div class="tape" role="img" aria-label="tape">${h}</div>`;
+  };
+  const ruleText = r => `read <code>${r.read}</code>, write <code>${r.w}</code>, move <b>${r.d}</b>`;
+  // 1. tmTrace(sel, tm, input, {fig}): run the machine one move per step
+  window.tmTrace = function tmTrace(sel, spec, input, o = {}) {
+    const m = norm(spec), r = TM.run(m, input, o), win = tapeWindow(r.path), last = r.path.length - 1;
+    const steps = r.path.map((c, k) => {
+      let cap = k === 0 ? `Start in <b>${m.start}</b>, head on the first symbol of <code>${input || 'ε'}</code>.`
+        : `<span class="muted">move ${k}</span> in <b>${r.path[k - 1].q}</b>: ${ruleText(c.rule)}, go to <b>${c.q}</b>.`;
+      if (k === last) {
+        if (r.status === 'accept') cap += ` <b class="good">HALT</b> in the accepting state <b>${c.q}</b>. Tape: <code>${r.tape || 'empty'}</code>`;
+        else if (r.status === 'reject') cap += ` <b class="bad">REJECT</b>: in <b>${c.q}</b> reading <code>${TM.symAt(c, m.blank)}</code> there is no arrow, so the machine halts and rejects.`;
+        else cap += ` <b class="bad">Still running</b> after ${last} moves (cut off here): this machine may be looping.`;
+        if (!m.det && r.status === 'accept') cap += ` <span class="muted">(accepting branch, found after exploring ${r.nodes} configurations)</span>`;
+      }
+      return { html: tapeHtml(m, c, win, r.path[k - 1]) + (o.fig ? FA.svg(m, { hl: [c.q] }) : ''), cap };
+    });
+    return stepper(sel, steps, { interval: o.interval || 900 });
+  };
+  // 2. tryTM(sel, tm, {alpha, examples, kind}): type any input, see the final tape
+  window.tryTM = function tryTM(sel, spec, o = {}) {
+    const h = host(sel), m = norm(spec), alpha = [...(o.alpha || TM.alphabet(m).filter(a => !/[A-Z]/.test(a)).join(''))];
+    h.classList.add('try');
+    h.innerHTML = `<div class="try-in"><label>Type the tape (symbols ${alpha.join(' ')})<br><input type="text" autocomplete="off" spellcheck="false"></label> <button type="button" class="go">Run</button>` +
+      (o.examples || []).map(s => `<button type="button" class="chip" data-s="${s}">${s || 'ε'}</button>`).join('') +
+      `</div><div class="try-fig">${FA.svg(m)}</div><div class="try-out" aria-live="polite">Type the tape and press Run. The head starts on the first symbol.</div><div class="try-steps"></div>`;
+    const inp = h.querySelector('input'), out = h.querySelector('.try-out'), fig = h.querySelector('.try-fig'), st = h.querySelector('.try-steps');
+    const go = () => {
+      const w = inp.value.replace(/\s+/g, ''), bad = [...w].filter(c => !alpha.includes(c));
+      st.innerHTML = '';
+      if (bad.length) { out.innerHTML = `<span class="bad">Not allowed:</span> <code>${[...new Set(bad)].join(' ')}</code>. This machine expects only ${alpha.join(' ')}.`; return; }
+      const r = TM.run(m, w), e = r.path[r.path.length - 1];
+      fig.innerHTML = FA.svg(m, { hl: [e.q] });
+      const verdict = r.status === 'accept' ? `<b class="good">${o.kind === 'compute' ? 'HALT' : 'ACCEPT'}</b>` : r.status === 'reject' ? '<b class="bad">REJECT</b>' : '<b class="bad">LOOP?</b> (cut off)';
+      out.innerHTML = `<div class="path"><code>${w || 'ε'}</code> → <code>${r.tape || 'blank tape'}</code></div>${verdict} <span class="muted">in ${r.path.length - 1} moves, last state <b>${e.q}</b>.</span> <button type="button" class="chip stp">Step through it</button>`;
+      out.querySelector('.stp').addEventListener('click', () => { st.innerHTML = '<div class="tm-st"></div>'; window.tmTrace(st.firstChild, m, w, { interval: 500 }); });
+    };
+    h.querySelector('.go').addEventListener('click', go);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    h.querySelectorAll('.chip[data-s]').forEach(b => b.addEventListener('click', () => { inp.value = b.dataset.s; go(); }));
+    return h;
+  };
+  // 3. tmTable(sel, tm): the transition table (rows: states, columns: symbols read). A cell is "next state, write, move".
+  window.tmTable = function tmTable(sel, spec, o = {}) {
+    const h = host(sel), m = norm(spec), syms = [];
+    Object.values(m.rules).flat().forEach(r => { if (!syms.includes(r.read)) syms.push(r.read); });
+    const order = o.syms ? [...o.syms] : syms;
+    const rows = m.states.filter(q => !m.accept.includes(q) && !m.reject.includes(q));
+    h.innerHTML = `<div class="tbl"><table class="mat tm"><tr><th>state</th>${order.map(a => `<th>${a}</th>`).join('')}</tr>` + rows.map(q =>
+      `<tr><th>${q === m.start ? '→ ' : ''}${q}</th>${order.map(a => { const r = (m.rules[q + '\u0000' + a] || [])[0]; return `<td>${r ? `${r.to}, ${r.w}, ${r.d}` : ''}</td>`; }).join('')}</tr>`).join('') +
+      `</table></div><p class="muted tm-note">Cell = (next state, symbol written, move). Empty cell = no arrow, the machine halts and rejects. Accepting: ${m.accept.join(', ')}.</p>`;
+    return h;
+  };
+  // 4. tmEncode(sel, tm): the binary code of the machine, one transition at a time
+  window.tmEncode = function tmEncode(sel, spec, o = {}) {
+    const h = host(sel), m = norm(spec), E = TM.encode(m), nm = k => ['', 'X₁=0', 'X₂=1', 'X₃=B'][k] || 'X' + k;
+    h.innerHTML = `<div class="tbl"><table class="mat enc"><tr><th>transition</th><th>(i, j, k, l, m)</th><th>code 0<sup>i</sup>1 0<sup>j</sup>1 0<sup>k</sup>1 0<sup>l</sup>1 0<sup>m</sup></th></tr>` +
+      E.rows.map(x => `<tr><td>δ(${x.r.from}, ${x.r.read === m.blank ? 'B' : x.r.read}) = (${x.r.to}, ${x.r.w === m.blank ? 'B' : x.r.w}, ${x.r.d})</td><td>${x.n.join(', ')}</td><td class="code">${x.code}</td></tr>`).join('') +
+      `</table></div><p>Joined with <code>11</code>: <code class="code wrap">${E.code}</code> <span class="muted">(${E.code.length} bits)</span></p>`;
+    return h;
+  };
+  // 5. enumBox(sel): w_i <-> i for the enumeration of binary strings
+  window.enumBox = function enumBox(sel) {
+    const h = host(sel);
+    h.classList.add('try');
+    h.innerHTML = `<div class="try-in"><label>i = <input type="number" min="1" value="13" class="ei" style="width:6em"></label> <label>or a binary string w <input type="text" class="ew" autocomplete="off" spellcheck="false" style="width:9em"></label></div>
+      <div class="try-out"></div><div class="tbl"><table class="mat">${[0, 1].map(r => '<tr><th>i</th>' + Array.from({ length: 16 }, (_, k) => `<td>${r * 16 + k + 1}</td>`).join('') + '</tr><tr><th>w<sub>i</sub></th>' + Array.from({ length: 16 }, (_, k) => `<td>${TM.nth(r * 16 + k + 1) || 'ε'}</td>`).join('') + '</tr>').join('')}</table></div>`;
+    const ei = h.querySelector('.ei'), ew = h.querySelector('.ew'), out = h.querySelector('.try-out');
+    const fromI = () => { const i = Math.max(1, Math.floor(+ei.value || 1)); out.innerHTML = `1 followed by w<sub>${i}</sub> is ${i} in binary: <code>${i.toString(2)}</code>, so w<sub>${i}</sub> = <b><code>${TM.nth(i) || 'ε'}</code></b>.`; };
+    const fromW = () => { const w = ew.value.replace(/[^01]/g, ''); ew.value = w; if (w.length > 40) return; const i = TM.indexOf(w); out.innerHTML = `Put a 1 in front: <code>1${w}</code> = ${i} in binary, so <b>${w || 'ε'} = w<sub>${i}</sub></b>.`; ei.value = i; };
+    ei.addEventListener('input', () => { ew.value = ''; fromI(); }); ew.addEventListener('input', fromW); fromI();
+    return h;
+  };
+  // 6. diagTable(sel, {n}): the diagonal argument. Click cells to change the table; the last row is the diagonal flipped.
+  window.diagTable = function diagTable(sel, o = {}) {
+    const h = host(sel), n = o.n || 6, g = o.grid || [[0, 1, 1, 0, 1, 0], [1, 1, 0, 0, 1, 1], [0, 0, 1, 1, 0, 1], [0, 1, 0, 1, 1, 0], [1, 0, 0, 1, 0, 1], [1, 1, 1, 0, 0, 0]];
+    h.classList.add('diag');
+    const draw = () => {
+      const flip = g.map((r, i) => 1 - r[i]);
+      h.innerHTML = `<div class="tbl"><table class="mat dg"><tr><th></th>${g[0].map((_, j) => `<th>w<sub>${j + 1}</sub></th>`).join('')}<th>…</th></tr>` +
+        g.map((r, i) => `<tr><th>L(M<sub>${i + 1}</sub>) ∋ w<sub>j</sub>?</th>${r.map((v, j) => `<td class="${i === j ? 'dgn' : ''}" data-i="${i}" data-j="${j}">${v}</td>`).join('')}<td>…</td></tr>`).join('') +
+        `<tr class="dgr"><th>L<sub>d</sub> (flip the diagonal)</th>${flip.map(v => `<td>${v}</td>`).join('')}<td>…</td></tr></table></div>
+        <p class="muted">Row <i>i</i> says which strings M<sub>i</sub> accepts. Click a cell to change it. The bottom row is the language L<sub>d</sub> = { w<sub>i</sub> : M<sub>i</sub> does not accept w<sub>i</sub> }: it takes each diagonal entry and flips it. Compare it with any row: it always differs from row <i>i</i> in column <i>i</i> (circled), so it equals no row.</p>`;
+      h.querySelectorAll('td[data-i]').forEach(td => td.addEventListener('click', () => { const i = +td.dataset.i, j = +td.dataset.j; g[i][j] = 1 - g[i][j]; draw(); }));
+    };
+    draw(); return h;
+  };
+  // 7. classify(sel, items): decidable / RE but not decidable / not RE, with reasons after each answer
+  window.classify = function classify(sel, items) {
+    const h = host(sel), names = { d: 'Decidable', r: 'RE, not decidable', n: 'Not RE' };
+    h.classList.add('try');
+    let ok = 0, done = 0;
+    h.innerHTML = items.map((it, i) => `<div class="cl-item" data-i="${i}"><div class="cl-q">${it.q}</div><div class="cl-b">${Object.keys(names).map(k => `<button type="button" data-k="${k}">${names[k]}</button>`).join('')}</div><div class="cl-a" hidden></div></div>`).join('') + '<div class="cl-score muted"></div>';
+    h.addEventListener('click', e => {
+      const b = e.target.closest('button[data-k]'); if (!b) return;
+      const box = b.closest('.cl-item'), it = items[+box.dataset.i], a = box.querySelector('.cl-a');
+      if (!a.hidden) return;
+      const right = b.dataset.k === it.a; done++; if (right) ok++;
+      b.classList.add(right ? 'cl-ok' : 'cl-no');
+      a.hidden = false; a.innerHTML = `${right ? '<b class="good">Right.</b>' : `<b class="bad">Not quite.</b> It is <b>${names[it.a]}</b>.`} ${it.why}`;
+      h.querySelector('.cl-score').textContent = `${ok} of ${done} right so far (${items.length} questions).`;
+    });
     return h;
   };
 
