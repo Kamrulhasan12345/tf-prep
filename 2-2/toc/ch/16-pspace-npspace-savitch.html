@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSPACE, NPSPACE, Savitch · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part IV · Complexity</div>
+<h1>PSPACE, NPSPACE, Savitch</h1>
+<p class="lede">Chapter 15 counted <b>time</b>. This chapter counts <b>memory</b>: how many tape cells a machine touches. Memory can be wiped and reused, time cannot, and that single fact makes space classes behave very differently: nondeterminism costs almost nothing, and the picture of all the classes fits on one page.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li><b>Space</b> of a halting TM = the most tape cells it scans on any input of length n (on every branch, for an NTM). <b>PSPACE</b> = deterministic polynomial space; <b>NPSPACE</b> = nondeterministic polynomial space.</li>
+<li><b>P ⊆ PSPACE</b>: a machine that makes p(n) moves cannot touch more than p(n) + 1 cells. Likewise NP ⊆ NPSPACE.</li>
+<li><b>Savitch's theorem:</b> NSPACE(f(n)) ⊆ SPACE(f(n)²) for f(n) ≥ n. So <b>PSPACE = NPSPACE</b>.</li>
+<li>Savitch's trick: "can I get from configuration I to J in m moves?" = "is there a <b>middle</b> K reachable in m/2 moves from I and from which J is reachable in m/2 moves?" Recursion depth only log m, and the two halves <b>reuse the same space</b>.</li>
+<li><b>TQBF</b> (true fully quantified Boolean formulas) is the canonical <b>PSPACE-complete</b> problem: the "SAT of PSPACE".</li>
+<li><b>The picture:</b> P ⊆ NP ⊆ PSPACE = NPSPACE ⊆ EXPTIME. P ≠ EXPTIME is proved, so at least one ⊆ is strict; everyone believes all are strict (except the equality, which Savitch proved).</li>
+</ol></div>
+
+<h2>1. A story: the whiteboard and the clock</h2>
+<p>You must solve a huge puzzle with only a small whiteboard. You may try a million things, but you must rub out your scribbles and reuse the board. The board is your <b>space</b>. The hours you spend are your <b>time</b>.</p>
+<p>A million tries cost a million hours, but they can fit on a board the size of one try. So <b>a problem can need little space but huge time</b>. That is why SAT is in PSPACE: try every assignment one after another, reusing the board. And it is why <b>guessing</b> (nondeterminism) is nearly free for space: you can replay the guesses one by one on the same board.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: space is cells touched</h3>
+<div class="def"><dl><dt>Space complexity</dt><dd>For a TM that halts on all inputs (on all branches, if nondeterministic): f(n) = the <b>maximum number of tape cells scanned</b> on any input of length n.</dd>
+<dt>SPACE(f(n)), NSPACE(f(n))</dt><dd>The languages decided by a deterministic (nondeterministic) TM using O(f(n)) space.</dd>
+<dt>PSPACE</dt><dd>The union over k of SPACE(nᵏ).</dd>
+<dt>NPSPACE</dt><dd>The union over k of NSPACE(nᵏ).</dd></dl></div>
+<p>(Convention: the input is not counted twice; the slides count the cells scanned.)</p>
+
+<h3>Idea 2: time bounds space, so P ⊆ PSPACE and NP ⊆ NPSPACE</h3>
+<p>Each move touches at most one new cell. A machine that runs for p(n) moves touches at most <b>p(n) + 1</b> cells. So polynomial time ⇒ polynomial space. The same argument works branch by branch for an NTM, so NP ⊆ NPSPACE.</p>
+<p><b>Example: SAT ∈ PSPACE.</b> Write the first assignment on the tape (n bits), evaluate φ, erase the scratch work, write the next assignment (add 1 in binary), repeat. Space O(n + |φ|), time 2ⁿ. So NP ⊆ PSPACE too, even without Savitch.</p>
+
+<h3>Idea 3: space bounds time, so PSPACE ⊆ EXPTIME</h3>
+<p>A machine using p(n) cells with |Q| states and |Γ| tape symbols has at most <b>|Q| · p(n) · |Γ|<sup>p(n)</sup></b> different configurations (state, head position, tape contents). If it halts it never repeats a configuration (else it would loop for ever). So it halts within 2<sup>O(p(n))</sup> steps: <b>exponential time</b>. EXPTIME = languages decided in time 2<sup>p(n)</sup>. So P ⊆ NP ⊆ PSPACE ⊆ EXPTIME.</p>
+<p>The same count is the reason chapter 15's NP ⊆ PSPACE and the step "m = c<sup>f(n)</sup>" in Savitch's proof (Idea 5).</p>
+
+<h3>Idea 4: Savitch's trick, told as a journey</h3>
+<p>Can you get from city A to city B using at most 8 flights? Do not list every route. Ask instead: <b>is there a city K with A to K in at most 4 flights and K to B in at most 4 flights?</b> Each of those "4 flights" questions is asked the same way: pick a middle city, two questions of "2 flights", and so on until "1 flight", which you look up directly. You test every K, one at a time, and <b>the notes you wrote for the first half can be erased before you do the second half</b>. That reuse is the whole saving.</p>
+<p>Try it. The graph below is 0 → 1 → 2 → 3 → 4 → 5 plus a shortcut 0 → 2. Ask for node 0 to node 5 with m = 1, 2, 4, 8, 16 moves allowed. Watch two numbers: the <b>number of calls</b> grows quickly, but the <b>deepest stack</b> grows only by one each time m doubles.</p>
+<div id="sv"></div>
+
+<h3>Idea 5: Savitch's theorem, statement and proof</h3>
+<div class="key"><p><b>Savitch's theorem.</b> For any f(n) ≥ n: NSPACE(f(n)) ⊆ SPACE(f(n)²). In particular <b>PSPACE = NPSPACE</b>.</p></div>
+<p>PSPACE ⊆ NPSPACE is obvious (a deterministic machine is a nondeterministic machine with one choice). The content is <b>NPSPACE ⊆ PSPACE</b>.</p>
+<p>Let N be an NTM using f(n) space, with start configuration I₀. A configuration has size O(f(n)). Define <b>reach(I, J, m)</b> = "N can go from configuration I to configuration J in at most m moves".</p>
+<ul>
+<li><b>m = 1:</b> check directly whether I = J or I ⊢ J (one move of δ).</li>
+<li><b>m > 1:</b> for every configuration K of size at most f(n) (enumerate them in order): if reach(I, K, m/2) <b>and then</b> reach(K, J, m/2), answer yes. If no K works, answer no.</li>
+</ul>
+<p><b>Why the space is small.</b> reach calls itself twice, but the two calls are made <b>one after the other</b>, so only one is active at a time. At any moment the stack holds frames with third arguments m, m/2, m/4, …, 1: at most <b>log₂ m</b> frames. Each frame stores (I, J, m): O(f(n)) cells.</p>
+<p><b>Using it.</b> N has at most c<sup>f(n)</sup> configurations, so if it accepts it does so within m = c<sup>f(n)</sup> moves (Idea 3's counting). The deterministic machine runs reach(I₀, J, c<sup>f(n)</sup>) for every accepting configuration J of size ≤ f(n). Depth log₂ c<sup>f(n)</sup> = O(f(n)), each frame O(f(n)): <b>total O(f(n)²)</b>. It accepts iff N accepts. For f(n) = nᵏ, f² = n²ᵏ is still a polynomial. ∎</p>
+<p><b>Why this beats the naive method.</b> The naive deterministic simulation tries every branch, recording its choices: a branch of length c<sup>f(n)</sup> takes exponential space. Savitch never writes down a whole branch, only the midpoints.</p>
+
+<h3>Idea 6: TQBF, the canonical PSPACE problem</h3>
+<p>SAT asks "does <b>there exist</b> an assignment". A <b>quantified Boolean formula</b> adds both quantifiers: ∃ (for some) and ∀ (for every). Example: ∃x ∀y (x ∨ y) ∧ (x ∨ ¬y) is true: choose x = 1. Swap the order and ∀x ∃y (x ∨ y) ∧ (¬x ∨ ¬y) means "whatever x is, I can pick a y that differs": true; but ∃y ∀x on the same formula is false. <b>The order of quantifiers matters.</b></p>
+<div class="def"><dl><dt>TQBF</dt><dd>{ ⟨φ⟩ : φ is a true fully quantified Boolean formula, Q₁x₁ Q₂x₂ … Qₙxₙ ψ(x₁ … xₙ) }.</dd></dl></div>
+<p><b>Algorithm (TQBF ∈ PSPACE).</b> Evaluate by recursion: for ∃x, try x = 0 then x = 1 and answer yes if either gives yes; for ∀x, try both and answer yes only if both do; with no quantifier left, just evaluate ψ. Depth = number of variables n; each level stores one bit. <b>Space O(n)</b>, time 2ⁿ. Click a formula to see the recursion.</p>
+<div id="qb"></div>
+<p><b>TQBF is PSPACE-complete</b>: it is in PSPACE (above) and every language in PSPACE reduces to it (the proof builds on Cook's tableau and Savitch's midpoint trick: a formula "N reaches J from I in m moves" is built by ∃K ∀(pairs) …, doubling m with only a constant-size increase in formula length). The slides state it; the papers hardly ever ask the proof. Two-player games (generalised chess, Go on an n × n board) are PSPACE-complete in the same spirit: "∃ my move ∀ your reply ∃ my move …".</p>
+
+<h3>Idea 7: the picture of all the classes</h3>
+<svg viewBox="0 0 560 330" style="width:100%;max-width:560px" role="img" aria-label="Nested classes: P inside NP inside PSPACE equals NPSPACE inside EXPTIME">
+<ellipse cx="260" cy="165" rx="250" ry="155" fill="none" stroke="var(--fg)" stroke-width="2"/>
+<ellipse cx="260" cy="185" rx="205" ry="115" fill="none" stroke="var(--fg)" stroke-width="2"/>
+<ellipse cx="260" cy="205" rx="150" ry="75" fill="none" stroke="var(--fg)" stroke-width="2"/>
+<ellipse cx="260" cy="225" rx="85" ry="38" fill="var(--cell-hl)" stroke="var(--accent)" stroke-width="2.5"/>
+<g font-size="14" fill="var(--fg)" text-anchor="middle">
+<text x="260" y="32" font-weight="600">EXPTIME</text><text x="260" y="50" font-size="12" fill="var(--muted)">generalised chess, ...</text>
+<text x="260" y="99" font-weight="600">PSPACE = NPSPACE</text><text x="260" y="116" font-size="12" fill="var(--muted)">TQBF (complete)</text>
+<text x="260" y="147" font-weight="600">NP</text><text x="260" y="165" font-size="12" fill="var(--muted)">SAT, CLIQUE, 3-COL (complete)</text>
+<text x="260" y="226" font-weight="600">P</text><text x="260" y="242" font-size="12" fill="var(--muted)">shortest path, 2SAT</text></g>
+</svg>
+<table class="mat"><tr><th>Relation</th><th>Status</th><th>Reason</th></tr>
+<tr><td>P ⊆ NP</td><td>proved</td><td>a DTM is an NTM with one choice</td></tr>
+<tr><td>NP ⊆ PSPACE (⊆ NPSPACE)</td><td>proved</td><td>try each certificate, reuse space (Idea 2); NP ⊆ NPSPACE = PSPACE</td></tr>
+<tr><td>PSPACE = NPSPACE</td><td><b>proved equal</b></td><td>Savitch (Idea 5)</td></tr>
+<tr><td>PSPACE ⊆ EXPTIME</td><td>proved</td><td>only exponentially many configurations (Idea 3)</td></tr>
+<tr><td>P ≠ NP</td><td>believed, open</td><td>nobody has a proof either way</td></tr>
+<tr><td>NP ≠ PSPACE, PSPACE ≠ EXPTIME</td><td>believed, open</td><td>no proof of strictness</td></tr>
+<tr><td>P ≠ EXPTIME</td><td><b>proved</b> (time hierarchy)</td><td>so at least one of the inclusions in the chain is strict, though we cannot say which</td></tr></table>
+<p><b>Memory aid.</b> Everything is nested inside everything bigger. The one thing we actually <b>proved</b> equal is PSPACE and NPSPACE: nondeterminism does not help for polynomial space, though it may for polynomial time (P versus NP).</p>
+
+<h2>3. Worked answers from past papers</h2>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q13(a), 2021-22 Q13, 2023-24 · 6 to 8 marks</div>
+<div class="exam-q"><p>Define the following classes of languages: P, NP, PSPACE, NPSPACE.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>P</b>: languages decided by a deterministic TM in polynomial time. <b>NP</b>: decided by a nondeterministic TM in polynomial time (equivalently: with a polynomial-time verifier and polynomial-length certificates). The <b>space</b> of a halting TM on input length n is the maximum number of tape cells it scans (on every branch for an NTM). <b>PSPACE</b>: decided by a deterministic TM using polynomial space, ∪ SPACE(nᵏ). <b>NPSPACE</b>: decided by a nondeterministic TM using polynomial space, ∪ NSPACE(nᵏ).</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2021-22 Q13(ii), 2017-18 Q13(b) · 7 to 8 marks</div>
+<div class="exam-q"><p>Show that P ⊆ PSPACE.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>Let M decide L in time p(n). In each move the head moves one cell, so after p(n) moves M has scanned at most p(n) + 1 cells. So M runs in space p(n) + 1, a polynomial: L ∈ PSPACE. The same argument for an NTM (branch by branch) gives NP ⊆ NPSPACE. ∎</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q13b(ii), 2021-22 Q13(iii), 2022-23 Q13(ii), 2023-24 Q12(ii) · 6 to 9 marks</div>
+<div class="exam-q"><p>What is the relationship between PSPACE and NPSPACE? Justify (state Savitch's theorem and prove it).</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>They are equal: PSPACE = NPSPACE.</b> By Savitch's theorem, for f(n) ≥ n, NSPACE(f(n)) ⊆ SPACE(f(n)²), and the square of a polynomial is a polynomial.</p>
+<p><b>Proof.</b> PSPACE ⊆ NPSPACE is clear (a DTM is an NTM). For NPSPACE ⊆ PSPACE let N be an f(n)-space NTM. reach(I, J, m): can N go from configuration I to J in at most m moves? <b>m = 1:</b> test I = J or I ⊢ J. <b>m > 1:</b> for every configuration K of size ≤ f(n), if reach(I, K, m/2) and reach(K, J, m/2), answer yes; else no. <b>Space:</b> the two recursive calls run one after the other, so the stack holds frames for m, m/2, …, 1: at most log₂ m frames of size O(f(n)). N has at most c<sup>f(n)</sup> configurations, so if it accepts it does so in m = c<sup>f(n)</sup> moves: run reach(I₀, J, c<sup>f(n)</sup>) for every accepting J. Depth log₂ c<sup>f(n)</sup> = O(f(n)), frame O(f(n)), total O(f(n)²). So N's language is decided deterministically in space f(n)². ∎</p>
+<p><b>Idea to say first:</b> do not try the branches one by one (a branch is exponentially long); divide and conquer on the middle configuration, so the stack is only logarithmic.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q12, 2021-22, 2019-20, 2017-18 · 7 to 8 marks</div>
+<div class="exam-q"><p>Draw the Venn diagram of the widely believed relationships among P, NP, PSPACE, NPSPACE and EXPTIME. Briefly justify.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Diagram</b> (nested ovals, innermost to outermost): P ⊂ NP ⊂ PSPACE = NPSPACE ⊂ EXPTIME. PSPACE and NPSPACE share one oval.</p>
+<p><b>Justification.</b> (1) P ⊆ NP: a DTM is an NTM. (2) NP ⊆ NPSPACE: a polynomial-time NTM touches polynomially many cells; NPSPACE = PSPACE by <b>Savitch</b>. (3) PSPACE ⊆ EXPTIME: p(n) cells give at most |Q| p(n) |Γ|<sup>p(n)</sup> configurations; a halting machine never repeats one, so it halts in exponential time. (4) The inclusions are <b>believed strict</b>: P ≠ NP and NP ≠ PSPACE are open; P ≠ EXPTIME is <b>proved</b> (time hierarchy), so at least one ⊂ above is truly strict. PSPACE = NPSPACE is <b>proved</b>, not just believed.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2019-20 Q13 · T/F style, 8 marks</div>
+<div class="exam-q"><p>True or false, with a one-line reason: (a) If SAT has a polynomial algorithm then P = NP. (b) NP ⊆ PSPACE. (c) If P = NP then PSPACE = NPSPACE. (d) Every language in PSPACE is decidable. (e) Savitch shows P = NP.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>(a) <b>True</b>: SAT is NP-complete (Cook). (b) <b>True</b>: try each certificate, reuse space; or NP ⊆ NPSPACE = PSPACE. (c) <b>True, regardless</b>: PSPACE = NPSPACE is always true by Savitch. (d) <b>True</b>: a PSPACE machine has exponentially many configurations, so it halts; a decider exists. (e) <b>False</b>: Savitch equates the <b>space</b> classes; the time question P versus NP is open.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">Lecture 9 definition + algorithm · 6 to 9 marks</div>
+<div class="exam-q"><p>What is TQBF? Show it is in PSPACE.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>TQBF = { ⟨φ⟩ : φ = Q₁x₁ … Qₙxₙ ψ is a true quantified Boolean formula, Qᵢ ∈ {∃, ∀}, ψ quantifier-free }. <b>Algorithm T(φ):</b> if φ has no quantifiers, evaluate ψ on the current assignment and return it. If φ = ∃x φ′: call T on φ′ with x = 0, then with x = 1; accept if either accepts. If φ = ∀x φ′: accept iff both accept. <b>Space:</b> the recursion depth is n; each level stores one bit and the second call reuses the space of the first; the evaluation of ψ takes polynomial space. So space O(n + |ψ|): polynomial. (Time is 2ⁿ.) Hence TQBF ∈ PSPACE; it is in fact PSPACE-complete.</p>
+</div></details></div>
+
+<h2>4. Which side of the line?</h2>
+<p>Pick the strongest <b>proved</b> statement for each.</p>
+<div id="cl"></div>
+
+<h2>Exam mode</h2>
+<p>Space complexity is a <b>compact, fixed</b> exam topic: a Venn diagram with a justification, plus (twice in the last four years) the Savitch proof. Both are rehearsable word for word.</p>
+<div class="write"><h4>What to write · the class relationship (Venn) question</h4><ol>
+<li><b>Draw nested ovals</b>: P inside NP inside (PSPACE = NPSPACE) inside EXPTIME. Label the PSPACE = NPSPACE oval with both names.</li>
+<li><b>One justification per ring</b>: P ⊆ NP (DTM is an NTM); NP ⊆ PSPACE (poly time ⇒ poly space; Savitch for the NPSPACE side); PSPACE ⊆ EXPTIME (configuration count).</li>
+<li><b>Say what is proved and what is believed:</b> PSPACE = NPSPACE proved (Savitch); P ≠ NP, NP ≠ PSPACE, PSPACE ≠ EXPTIME believed but open; P ≠ EXPTIME proved.</li></ol></div>
+<div class="write"><h4>What to write · Savitch's theorem</h4><ol>
+<li><b>State it:</b> NSPACE(f(n)) ⊆ SPACE(f(n)²) for f(n) ≥ n; hence PSPACE = NPSPACE.</li>
+<li><b>Easy direction</b> in a line (DTM is an NTM).</li>
+<li><b>Define reach(I, J, m)</b> and its two cases (m = 1: direct check; m > 1: try every middle K, two calls with m/2).</li>
+<li><b>Space analysis:</b> the two calls are sequential, so the stack depth is log₂ m with frames O(f(n)).</li>
+<li><b>Apply with m = c<sup>f(n)</sup></b> for every accepting configuration; total O(f(n)²), a polynomial when f is.</li></ol></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Thinking Savitch proves P = NP.</b> It collapses the <b>space</b> classes only. For time, nondeterminism may really help.</li>
+<li><b>Calling the second recursive call "in parallel".</b> It is <b>after</b> the first, reusing its space: that is the whole saving.</li>
+<li><b>Writing the stack depth as m, not log m.</b> Halving m each call gives log₂ m levels.</li>
+<li><b>Squaring the time instead of the space.</b> The bound is f(n)², and the time of Savitch's machine is exponential.</li>
+<li><b>Drawing P = NP in the Venn diagram.</b> The picture shows the <i>believed</i> strict inclusions. Only PSPACE = NPSPACE is a proved equality.</li>
+<li><b>Forgetting EXPTIME</b> when the question lists it, or putting PSPACE outside it.</li>
+<li><b>Using "n space" for "n cells beyond the input" without saying it.</b> State your convention (cells scanned).</li>
+<li><b>Mixing up TQBF and SAT.</b> SAT has only ∃; TQBF has both quantifiers, and the order matters.</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>Space = cells scanned. PSPACE and NPSPACE: polynomial space, deterministic or nondeterministic.</li>
+<li>P ⊆ PSPACE (p(n) moves touch at most p(n) + 1 cells). NP ⊆ PSPACE. PSPACE ⊆ EXPTIME (≤ |Q| p(n) |Γ|<sup>p(n)</sup> configurations).</li>
+<li>Savitch: reach(I, J, m) = ∃K reach(I, K, m/2) ∧ reach(K, J, m/2); depth log m, frame O(f); space O(f²). So PSPACE = NPSPACE.</li>
+<li>TQBF: ∃ and ∀ over Boolean variables; solved in O(n) space by recursion; PSPACE-complete.</li>
+<li>Picture: P ⊆ NP ⊆ PSPACE = NPSPACE ⊆ EXPTIME. Proved: the inclusions, PSPACE = NPSPACE, P ≠ EXPTIME. Believed open: the other strictness claims.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+savitchBox('#sv', { n: 6, a: 0, b: 5, edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 2]] });
+qbfBox('#qb', [
+  { prefix: [['E', 1], ['A', 2]], clauses: [[1, 2], [1, -2]] },
+  { prefix: [['A', 1], ['E', 2]], clauses: [[1, 2], [-1, -2]] },
+  { prefix: [['E', 2], ['A', 1]], clauses: [[1, 2], [-1, -2]] },
+]);
+classify('#cl', [
+  { q: 'P ⊆ NP', a: 'p', why: 'A deterministic machine is a nondeterministic machine with one choice.' },
+  { q: 'PSPACE = NPSPACE', a: 'p', why: 'Savitch\'s theorem.' },
+  { q: 'NP ⊆ PSPACE', a: 'p', why: 'Poly time touches poly cells; NPSPACE = PSPACE.' },
+  { q: 'PSPACE ⊆ EXPTIME', a: 'p', why: 'Exponentially many configurations; a halting machine does not repeat one.' },
+  { q: 'P = NP', a: 'o', why: 'Open. Believed false.' },
+  { q: 'NP = PSPACE', a: 'o', why: 'Open. Believed false.' },
+  { q: 'P = EXPTIME', a: 'f', why: 'False: the time hierarchy theorem separates them.' },
+  { q: 'Savitch\'s theorem implies P = NP.', a: 'f', why: 'It speaks about space, not time.' },
+], { p: 'Proved true', f: 'Proved false', o: 'Open' });
+
+practice('#p1', { id: 'c16-1', src: 'TF 2017-18 Q13(a) · 6 marks', q: 'Define P, NP, PSPACE and NPSPACE. What is the space complexity of a TM?',
+  steps: ['Space = a count of what, maximised over what?', 'PSPACE and NPSPACE differ only in the kind of machine.'],
+  answer: '<p>Space complexity f(n) = the maximum number of tape cells scanned on any input of length n (on every branch for an NTM; the machine halts on all inputs). P: DTM, polynomial time. NP: NTM, polynomial time (or poly-time verifier). PSPACE: DTM, polynomial space. NPSPACE: NTM, polynomial space.</p>' });
+practice('#p2', { id: 'c16-2', src: 'TF 2021-22 Q13(ii) · 8 marks', q: 'Prove that P ⊆ PSPACE and that NP ⊆ NPSPACE.',
+  steps: ['How many new cells can one move touch?', 'For an NTM argue branch by branch.'],
+  answer: '<p>One move touches at most one new cell, so a machine running p(n) moves scans at most p(n) + 1 cells. Hence a polynomial-time DTM is a polynomial-space DTM, and a polynomial-time NTM (every branch at most p(n) moves) is a polynomial-space NTM.</p>' });
+practice('#p3', { id: 'c16-3', src: 'TF 2023-24 Q12(ii), 2022-23 Q13(ii) · 9 marks', q: 'State and prove Savitch\'s theorem.',
+  steps: ['Define reach(I, J, m) and its base case.', 'Recursive case: which configuration do you search for?', 'Why is the stack depth log m even though reach calls itself twice?'],
+  answer: '<p>NSPACE(f(n)) ⊆ SPACE(f(n)²) for f(n) ≥ n. reach(I, J, m): m = 1 ⇒ test I = J or I ⊢ J. m > 1 ⇒ ∃ configuration K (size ≤ f(n)) with reach(I, K, m/2) and reach(K, J, m/2), tried for every K. The calls are sequential, so the stack has frames for m, m/2, …, 1: log₂ m frames of size O(f(n)). Use m = c<sup>f(n)</sup> (number of configurations) and loop over accepting J. Space O(f(n)) · O(f(n)) = O(f(n)²). With f polynomial, PSPACE = NPSPACE.</p>' });
+practice('#p4', { id: 'c16-4', src: 'TF 2023-24 Q12 · 8 marks', q: 'Draw the Venn diagram of P, NP, PSPACE, NPSPACE, EXPTIME that is widely believed. Which inclusions are proved, and which equalities?',
+  steps: ['Nested ovals, five names but four ovals.', 'Which pair is a proved equality?'],
+  answer: '<p>Ovals inward: EXPTIME ⊃ PSPACE = NPSPACE ⊃ NP ⊃ P. All ⊆ are proved. PSPACE = NPSPACE is proved (Savitch). P ≠ NP and NP ≠ PSPACE and PSPACE ≠ EXPTIME are believed but open; P ≠ EXPTIME is proved, so at least one inclusion in the chain is strict.</p>' });
+practice('#p5', { id: 'c16-5', src: 'TF 2019-20 Q13, extended · 8 marks', q: 'True or false (reason in one line): (a) PSPACE = NPSPACE; (b) if P = NP then PSPACE = NPSPACE; (c) NP ⊆ PSPACE; (d) Savitch\'s theorem proves P ≠ NP.',
+  steps: ['Is the Savitch equality conditional on anything?', 'Which classes does Savitch talk about: time or space?'],
+  answer: '<p>(a) True, Savitch. (b) True; it is true whatever happens with P and NP. (c) True: NP ⊆ NPSPACE = PSPACE. (d) False: Savitch is about space and says nothing about P versus NP.</p>' });
+practice('#p6', { id: 'c16-6', src: 'Lecture 9 · 8 marks', q: 'Show that TQBF is in PSPACE. Evaluate ∀x ∃y (x ∨ y) ∧ (¬x ∨ ¬y) by your algorithm.',
+  steps: ['Recursion on the first quantifier: what do ∃ and ∀ do with the two branches?', 'Count the depth: one level per variable.'],
+  answer: '<p>T(φ): no quantifiers ⇒ evaluate. ∃x: accept if T(φ|x=0) or T(φ|x=1). ∀x: accept iff both. Depth n, one bit per level, the second call reuses the first call\'s space: O(n + |ψ|) space. Example: x = 0: need y with (0 ∨ y) ∧ (1 ∨ ¬y): y = 1 works. x = 1: (1 ∨ y) ∧ (0 ∨ ¬y): y = 0 works. Both x give true, so the ∀ is true: <b>TRUE</b>.</p>' });
+</script>
+</body>
+</html>

@@ -644,6 +644,52 @@ const TM = (() => {
   return { mk, run, accepts, compute, alphabet, encode, nth, indexOf, symAt };
 })();
 
+// ---------- complexity (chapters 15-16): clause lists use +i / -i for x_i / not x_i ----------
+const CX = (() => {
+  const holds = (cl, a) => cl.every(c => c.some(l => l > 0 ? a[l] : !a[-l]));
+  const vars = cl => [...new Set(cl.flat().map(Math.abs))].sort((a, b) => a - b);
+  // brute force: the point of SAT is that this takes 2^n tries while holds() takes one pass
+  const sat = cl => { const v = vars(cl); for (let m = 0; m < 1 << v.length; m++) { const a = {}; v.forEach((x, i) => a[x] = !!(m >> i & 1)); if (holds(cl, a)) return a; } return null; };
+  const lit = l => (l < 0 ? '¬' : '') + 'x' + Math.abs(l);
+  // 3SAT -> CLIQUE: vertex = (clause i, literal j); edge between different clauses unless the literals contradict; k = number of clauses
+  const clique = cl => {
+    const V = []; cl.forEach((c, i) => c.forEach((l, j) => V.push({ i, j, l, id: V.length })));
+    const E = []; for (let a = 0; a < V.length; a++) for (let b = a + 1; b < V.length; b++) if (V[a].i !== V[b].i && V[a].l !== -V[b].l) E.push([a, b]);
+    return { V, E, k: cl.length };
+  };
+  const adj = (E, a, b) => E.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
+  const isClique = (E, S) => S.every((a, i) => S.slice(i + 1).every(b => adj(E, a, b)));
+  const isIndep = (E, S) => S.every((a, i) => S.slice(i + 1).every(b => !adj(E, a, b)));
+  const isCover = (E, C) => E.every(([a, b]) => C.includes(a) || C.includes(b));
+  const findClique = (n, E, k) => { const go = (S, from) => { if (S.length === k) return S; for (let v = from; v < n; v++) if (S.every(u => adj(E, u, v))) { const r = go([...S, v], v + 1); if (r) return r; } return null; }; return go([], 0); };
+  // TQBF: prefix [['E'|'A', var], ...] then a CNF; the recursion depth is the number of variables (polynomial space)
+  const qbf = (prefix, cl) => {
+    const lines = [];
+    const go = (i, a, d) => {
+      if (i === prefix.length) { const v = holds(cl, a); lines.push({ d, t: `formula = ${v}` }); return v; }
+      const [q, x] = prefix[i], at = lines.length; lines.push({ d, t: '' });
+      const vals = [false, true].map(b => { lines.push({ d: d + 1, t: `x${x} = ${+b}` }); return go(i + 1, { ...a, [x]: b }, d + 2); });
+      const v = q === 'E' ? vals[0] || vals[1] : vals[0] && vals[1];
+      lines[at].t = `${q === 'E' ? '∃' : '∀'}x${x} → ${v}`; return v;
+    };
+    const val = go(0, {}, 0); return { val, lines };
+  };
+  const fmtQ = (prefix, cl) => prefix.map(([q, x]) => (q === 'E' ? '∃' : '∀') + 'x' + x).join(' ') + ' ' + cl.map(c => '(' + c.map(lit).join(' ∨ ') + ')').join(' ∧ ');
+  // Savitch: reach(x, y, m) = "can x get to y in at most m moves", by trying every middle node
+  const reach = (n, E, a, b, m) => {
+    let calls = 0, depth = 0; const log = [];
+    const go = (x, y, m, d) => {
+      calls++; depth = Math.max(depth, d);
+      if (m <= 1) { const r = x === y || E.some(([p, q]) => p === x && q === y); log.push({ d, t: `reach(${x},${y},1) = ${r}` }); return r; }
+      const at = log.length; log.push({ d, t: '' }); let r = false;
+      for (let k = 0; k < n && !r; k++) if (go(x, k, Math.ceil(m / 2), d + 1) && go(k, y, Math.ceil(m / 2), d + 1)) r = true;
+      log[at].t = `reach(${x},${y},${m}) = ${r}`; return r;
+    };
+    const ok = go(a, b, m, 1); return { ok, calls, depth, log };
+  };
+  return { holds, vars, sat, lit, clique, adj, isClique, isIndep, isCover, findClique, qbf, fmtQ, reach };
+})();
+
 // ---------- widgets (browser only) ----------
 if (typeof document !== 'undefined') {
   const host = sel => typeof sel === 'string' ? document.querySelector(sel) : sel;
@@ -1114,8 +1160,8 @@ if (typeof document !== 'undefined') {
     draw(); return h;
   };
   // 7. classify(sel, items): decidable / RE but not decidable / not RE, with reasons after each answer
-  window.classify = function classify(sel, items) {
-    const h = host(sel), names = { d: 'Decidable', r: 'RE, not decidable', n: 'Not RE' };
+  window.classify = function classify(sel, items, nm) {
+    const h = host(sel), names = nm || { d: 'Decidable', r: 'RE, not decidable', n: 'Not RE' };
     h.classList.add('try');
     let ok = 0, done = 0;
     h.innerHTML = items.map((it, i) => `<div class="cl-item" data-i="${i}"><div class="cl-q">${it.q}</div><div class="cl-b">${Object.keys(names).map(k => `<button type="button" data-k="${k}">${names[k]}</button>`).join('')}</div><div class="cl-a" hidden></div></div>`).join('') + '<div class="cl-score muted"></div>';
@@ -1128,6 +1174,90 @@ if (typeof document !== 'undefined') {
       a.hidden = false; a.innerHTML = `${right ? '<b class="good">Right.</b>' : `<b class="bad">Not quite.</b> It is <b>${names[it.a]}</b>.`} ${it.why}`;
       h.querySelector('.cl-score').textContent = `${ok} of ${done} right so far (${items.length} questions).`;
     });
+    return h;
+  };
+
+  // 8. cliqueRed(sel, clauses): 3SAT -> CLIQUE, drawn step by step
+  window.cliqueRed = function cliqueRed(sel, clauses, o = {}) {
+    const R = CX.clique(clauses), m = clauses.length, W = 560, H = m <= 2 ? 230 : 330;
+    const ang = i => m === 2 ? Math.PI / 2 + i * Math.PI : 2 * Math.PI * i / m;
+    const ctr = i => m === 1 ? [W / 2, H / 2] : [W / 2 - 195 * Math.sin(ang(i)) * (m === 2 ? 1 : 1.05), H / 2 - 100 * Math.cos(ang(i))];
+    const pos = v => { const s = clauses[v.i].length, [gx, gy] = ctr(v.i); return [gx + (v.j - (s - 1) / 2) * 50, gy]; };
+    const a = CX.sat(clauses), S = a ? clauses.map(c => { const l = c.find(l => l > 0 ? a[l] : !a[-l]); return R.V.find(v => v.i === clauses.indexOf(c) && v.l === l).id; }) : null;
+    const draw = (edges, hl) => {
+      let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px" role="img" aria-label="clique graph">`;
+      clauses.forEach((c, i) => { const [x, y] = ctr(i); s += `<rect x="${x - c.length * 25 - 4}" y="${y - 30}" width="${c.length * 50 + 8}" height="60" rx="10" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><text x="${x}" y="${y - 36}" text-anchor="middle" font-size="12" fill="var(--muted)">clause ${i + 1}</text>`; });
+      if (edges) R.E.forEach(([p, q]) => { const [x1, y1] = pos(R.V[p]), [x2, y2] = pos(R.V[q]), on = hl && hl.includes(p) && hl.includes(q); if (!on) s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--muted)" stroke-opacity="${hl ? .15 : .5}"/>`; });
+      if (hl) R.E.forEach(([p, q]) => { if (hl.includes(p) && hl.includes(q)) { const [x1, y1] = pos(R.V[p]), [x2, y2] = pos(R.V[q]); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--accent)" stroke-width="3.5"/>`; } });
+      R.V.forEach(v => { const [x, y] = pos(v), on = hl && hl.includes(v.id); s += `<circle cx="${x}" cy="${y}" r="19" fill="${on ? 'var(--cell-hl)' : 'var(--bg)'}" stroke="${on ? 'var(--accent)' : 'var(--fg)'}" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="13" fill="var(--fg)">${CX.lit(v.l)}</text>`; });
+      return s + '</svg>';
+    };
+    const f = CX.fmtQ([], clauses), bad = R.V.length * (R.V.length - 1) / 2;
+    const steps = [
+      { html: draw(false), cap: `<b>Step 1 · one vertex per literal occurrence.</b> φ = ${f}. Each clause gets a box, one vertex per literal in it: ${R.V.length} vertices. The clique we want has k = <b>${m}</b> vertices (one per clause).` },
+      { html: draw(true), cap: `<b>Step 2 · join two vertices unless they are in the same clause or contradict each other</b> (x and ¬x). No edge inside a box, so a clique can take at most one vertex per clause. No edge between x and ¬x, so a clique never says both. ${R.E.length} edges drawn.` },
+      { html: draw(true, S || []), cap: S ? `<b>Step 3 · satisfying assignment ⇒ clique.</b> Assignment ${CX.vars(clauses).map(v => 'x' + v + '=' + +a[v]).join(', ')} makes φ true. Pick one true literal from each clause (highlighted): they are in different clauses and cannot contradict, so every pair is joined. That is a ${m}-clique.` : `<b>Step 3 · no satisfying assignment, so no ${m}-clique.</b> φ is unsatisfiable. Any ${m} vertices from different clauses contain a contradicting pair, which has no edge, so no ${m}-clique exists.` },
+      { html: draw(true, S || []), cap: `<b>Step 4 · the other direction.</b> A ${m}-clique has one vertex per clause (no edges inside a box). Set each chosen literal true: no contradictions, so this is a consistent assignment, and every clause has a true literal. So <b>φ satisfiable ⇔ G has a ${m}-clique</b>, and G is built in polynomial time (at most (3m)² edge tests).` },
+    ];
+    return stepper(sel, steps, { interval: 5200 });
+  };
+
+  // 9. graphPick(sel, {pos, edges}): click vertices to build a certificate S; the checker verifies it
+  window.graphPick = function graphPick(sel, g) {
+    const h = host(sel), n = g.pos.length, S = new Set(), nm = v => 'abcdefgh'[v];
+    h.classList.add('try');
+    h.innerHTML = `<div class="try-fig"></div><div class="try-out" aria-live="polite"></div>`;
+    const fig = h.querySelector('.try-fig'), out = h.querySelector('.try-out');
+    const draw = () => {
+      let s = `<svg viewBox="0 0 360 240" style="width:100%;max-width:360px" role="img" aria-label="graph">`;
+      g.edges.forEach(([a, b]) => s += `<line x1="${g.pos[a][0]}" y1="${g.pos[a][1]}" x2="${g.pos[b][0]}" y2="${g.pos[b][1]}" stroke="var(--fg)" stroke-width="2"/>`);
+      g.pos.forEach(([x, y], v) => s += `<g class="pv" data-v="${v}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="20" fill="${S.has(v) ? 'var(--cell-hl)' : 'var(--bg)'}" stroke="${S.has(v) ? 'var(--accent)' : 'var(--fg)'}" stroke-width="${S.has(v) ? 4 : 2}"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" fill="var(--fg)">${nm(v)}</text></g>`);
+      fig.innerHTML = s + '</svg>';
+      const L = [...S].sort(), rest = [...Array(n).keys()].filter(v => !S.has(v)), yn = b => b ? '<b class="good">yes</b>' : '<b class="bad">no</b>';
+      out.innerHTML = `Certificate S = {${L.map(nm).join(', ')}}, |S| = ${L.length}. <br>Is S a <b>clique</b> (every pair joined)? ${yn(CX.isClique(g.edges, L))} (checked ${L.length * (L.length - 1) / 2} pairs).<br>Is S an <b>independent set</b> (no pair joined)? ${yn(CX.isIndep(g.edges, L))}<br>Is V − S = {${rest.map(nm).join(', ')}} a <b>vertex cover</b> (every edge touches it)? ${yn(CX.isCover(g.edges, rest))}<br><span class="muted">Click vertices to change S. Notice the last two answers always agree: S is independent exactly when V − S is a vertex cover.</span>`;
+      fig.querySelectorAll('.pv').forEach(el => el.addEventListener('click', () => { const v = +el.dataset.v; S.has(v) ? S.delete(v) : S.add(v); draw(); }));
+    };
+    draw(); return h;
+  };
+
+  // 10. tableau(sel, rows): Cook-Levin tableau; click a cell in row 2 or below to see the 2x3 window that fixes it
+  window.tableau = function tableau(sel, rows) {
+    const h = host(sel); h.classList.add('try');
+    h.innerHTML = `<div class="tbl"><table class="mat tab">${rows.map((r, i) => `<tr><th>row ${i + 1}</th>${r.map((c, j) => `<td data-i="${i}" data-j="${j}">${c}</td>`).join('')}</tr>`).join('')}</table></div><div class="try-out">Click any cell below row 1. The three cells above it (the window) are all the machine needs to know what the cell below must hold.</div>`;
+    const out = h.querySelector('.try-out');
+    h.querySelectorAll('td').forEach(td => td.addEventListener('click', () => {
+      const i = +td.dataset.i, j = +td.dataset.j; if (!i) return;
+      h.querySelectorAll('td').forEach(t => t.classList.remove('w'));
+      for (let jj = Math.max(0, j - 1); jj <= Math.min(rows[0].length - 1, j + 1); jj++) { h.querySelector(`td[data-i="${i - 1}"][data-j="${jj}"]`).classList.add('w'); }
+      td.classList.add('w');
+      out.innerHTML = `Window: top <code>${[j - 1, j, j + 1].filter(x => x >= 0 && x < rows[0].length).map(x => rows[i - 1][x]).join(' ')}</code> gives bottom-middle <code>${rows[i][j]}</code>. Cook writes one small formula per window: "if the top three cells look like this, the bottom cell is one of these". A cell far from the head has no state in its window, so it just copies.`;
+    }));
+    return h;
+  };
+
+  // 11. qbfBox(sel, list): evaluate a quantified Boolean formula by the recursion a polynomial-space machine uses
+  window.qbfBox = function qbfBox(sel, list) {
+    const h = host(sel); h.classList.add('try');
+    h.innerHTML = `<div class="try-in">${list.map((q, i) => `<button type="button" class="chip" data-i="${i}">${CX.fmtQ(q.prefix, q.clauses)}</button>`).join(' ')}</div><div class="try-out"></div>`;
+    const out = h.querySelector('.try-out');
+    const show = i => {
+      const q = list[i], r = CX.qbf(q.prefix, q.clauses);
+      out.innerHTML = `<b>${CX.fmtQ(q.prefix, q.clauses)}</b> is <b class="${r.val ? 'good' : 'bad'}">${r.val ? 'TRUE' : 'FALSE'}</b>. Recursion depth = ${q.prefix.length} variables, so only one assignment is stored at a time: polynomial space (the running time is exponential).<div class="tr-log">${r.lines.map(l => '  '.repeat(l.d) + l.t).join('\n')}</div>`;
+    };
+    h.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => show(+b.dataset.i))); show(0);
+    return h;
+  };
+
+  // 12. savitchBox(sel, {n, edges, a, b}): run Savitch's recursion for m = 1, 2, 4, 8, ...; calls grow, stack depth stays log m
+  window.savitchBox = function savitchBox(sel, g) {
+    const h = host(sel); h.classList.add('try');
+    h.innerHTML = `<div class="try-in">Moves allowed m: ${[1, 2, 4, 8, 16].map(m => `<button type="button" class="chip" data-m="${m}">${m}</button>`).join(' ')}</div><div class="try-out"></div>`;
+    const out = h.querySelector('.try-out');
+    const show = m => {
+      const r = CX.reach(g.n, g.edges, g.a, g.b, m);
+      out.innerHTML = `Can ${g.a} reach ${g.b} in at most <b>${m}</b> moves? <b class="${r.ok ? 'good' : 'bad'}">${r.ok ? 'yes' : 'no'}</b>. Total calls: <b>${r.calls}</b>. Deepest stack: <b>${r.depth}</b> frames (= log₂ ${m} + 1). Each frame holds (x, y, m): one configuration pair, polynomial space.<div class="tr-log">${r.log.slice(0, 90).map(l => '  '.repeat(l.d - 1) + l.t).join('\n')}${r.log.length > 90 ? '\n… (' + (r.log.length - 90) + ' more lines)' : ''}</div>`;
+    };
+    h.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => show(+b.dataset.m))); show(4);
     return h;
   };
 

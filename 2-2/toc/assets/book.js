@@ -24,7 +24,7 @@ const BOOK = {
       ["ch/12-turing-machine-design-binary-operations.html", "Turing machine design (binary operations)", "3.1"],
       ["ch/13-tm-variants-simulation-encoding.html", "TM variants, simulation, encoding", "3.2\u20133.3"],
       ["ch/14-decidability.html", "Decidability: RE, recursive, diagonalization, halting", "4"] ] },
-    { title: "Part IV \u00b7 Complexity", soon: true, chapters: [
+    { title: "Part IV \u00b7 Complexity", chapters: [
       ["ch/15-p-np-np-complete-cook.html", "P, NP, NP-complete, Cook's theorem", "7"],
       ["ch/16-pspace-npspace-savitch.html", "PSPACE, NPSPACE, Savitch", "8"] ] },
   ],

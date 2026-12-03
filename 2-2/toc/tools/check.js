@@ -1,7 +1,7 @@
 // Self-check for the CSE 211 engine: node 2-2/toc/tools/check.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL; this.CF = CF; this.PDA = PDA; this.CP = CP; this.TM = TM;', ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL; this.CF = CF; this.PDA = PDA; this.CP = CP; this.TM = TM; this.CX = CX;', ctx);
 const FA = ctx.FA, PL = ctx.PL, CF = ctx.CF, PDA = ctx.PDA, CP = ctx.CP, TM = ctx.TM;
 const acc = (spec, w) => FA.run(FA.mk(spec), w).ok;
 
@@ -478,5 +478,39 @@ for (const w of strs('(a+*)', 5)) assert(CF.trees('E -> E+T | T; T -> T*F | F; F
   for (const w of strs('01', 8)) assert.strictEqual(TM.accepts(ntm, w), w.includes('101'), 'ntm ' + w);
   assert.strictEqual(TM.encode(TM.mk(pc.SPEC.enc2)).code, ['010100100100', '001010010100', '00100100100100', '0010001000100010'].join('11'));
   assert.strictEqual(TM.encode(TM.mk(pc.SPEC.enc1)).code.length, 13 + 13 + 14 + 14 + 6);
+}
+// ---------- chapters 15-16: reductions, certificates, QBF, Savitch ----------
+{ const CX = ctx.CX;
+  // 3SAT -> CLIQUE: satisfiable iff a clique of size k = #clauses, on every formula over 3 variables with 3 or 4 random clauses
+  let seed = 7; const rnd = n => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 12) % n;
+  let nSat = 0, nUnsat = 0;
+  for (let t = 0; t < 300; t++) {
+    const cl = Array.from({ length: 3 + rnd(4) }, () => Array.from({ length: 1 + rnd(2) }, () => (rnd(2) ? 1 : -1) * (1 + rnd(2))));
+    const R = CX.clique(cl), s = CX.sat(cl), q = CX.findClique(R.V.length, R.E, R.k);
+    assert.strictEqual(!!s, !!q, 'sat vs clique ' + JSON.stringify(cl));
+    if (s) { nSat++; assert(CX.holds(cl, s)); } else nUnsat++;
+    if (q) assert(CX.isClique(R.E, q) && new Set(q.map(v => R.V[v].i)).size === R.k, 'one vertex per clause');
+  }
+  assert(nSat > 20 && nUnsat > 20, 'both outcomes tested: ' + nSat + '/' + nUnsat);
+  const ex = [[1, 2, 3], [-1, -2, 3], [1, -2, -3]], RX = CX.clique(ex);
+  assert.strictEqual(RX.V.length, 9); assert.strictEqual(RX.k, 3); assert.deepStrictEqual(CX.sat([[1], [-1]]), null);
+  // clique / independent set / vertex cover: S independent iff V - S is a vertex cover; clique in G = independent set in the complement
+  const E = [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [4, 5], [3, 5], [1, 4]], N = 6, comp = [];
+  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) if (!CX.adj(E, a, b)) comp.push([a, b]);
+  for (let m = 0; m < 1 << N; m++) { const S = [...Array(N).keys()].filter(v => m >> v & 1), rest = [...Array(N).keys()].filter(v => !(m >> v & 1));
+    assert.strictEqual(CX.isIndep(E, S), CX.isCover(E, rest)); assert.strictEqual(CX.isClique(E, S), CX.isIndep(comp, S)); }
+  assert.deepStrictEqual(CX.findClique(N, E, 3).length, 3); assert.strictEqual(CX.findClique(N, E, 4), null);
+  // QBF
+  const T = (pre, cl) => CX.qbf(pre, cl).val;
+  assert.strictEqual(T([['E', 1], ['A', 2]], [[1, 2], [1, -2]]), true);   // exists x forall y (x or y)(x or not y): x = 1
+  assert.strictEqual(T([['A', 1], ['E', 2]], [[1, 2], [-1, -2]]), true);   // forall x exists y: y = not x
+  assert.strictEqual(T([['E', 2], ['A', 1]], [[1, 2], [-1, -2]]), false);  // swap the quantifiers and it fails
+  assert.strictEqual(T([['A', 1]], [[1]]), false); assert.strictEqual(T([['E', 1]], [[1]]), true);
+  // Savitch: agrees with breadth-first distance; stack depth is log2 m + 1 while the call count grows
+  const SE = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 2]], dist = (a, b) => { const d = { [a]: 0 }, q = [a]; while (q.length) { const x = q.shift(); SE.forEach(([p, r]) => { if (p === x && !(r in d)) { d[r] = d[x] + 1; q.push(r); } }); } return d[b] ?? Infinity; };
+  for (const m of [1, 2, 4, 8, 16]) for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) {
+    const r = CX.reach(6, SE, a, b, m); assert.strictEqual(r.ok, dist(a, b) <= m, `reach ${a} ${b} ${m}`); assert(r.depth <= Math.log2(m) + 1);
+  }
+  assert(CX.reach(6, SE, 0, 5, 16).calls > CX.reach(6, SE, 0, 5, 4).calls); assert.strictEqual(CX.reach(6, SE, 0, 5, 16).depth, 5);
 }
 console.log('toc check: all good');

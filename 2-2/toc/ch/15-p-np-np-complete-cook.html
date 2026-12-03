@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P, NP, NP-complete, Cook's theorem · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part IV · Complexity</div>
+<h1>P, NP, NP-complete, Cook's theorem</h1>
+<p class="lede">Chapter 14 asked "can a program ever answer this?" This chapter asks "can it answer fast?". Some problems are easy to <b>check</b> but seem hard to <b>solve</b>. The class NP, polynomial reductions and Cook's theorem give a precise way to say which problems are the hardest of that kind.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li><b>P</b> = decided by a deterministic TM in polynomial time. <b>NP</b> = decided by a <b>nondeterministic</b> TM in polynomial time = every yes-instance has a short <b>certificate</b> that a polynomial-time <b>verifier</b> can check. P ⊆ NP. Whether P = NP is open.</li>
+<li><b>A ≤ₚ B</b> (polynomial reduction): a function f, computable in polynomial time, with <b>w ∈ A ⇔ f(w) ∈ B</b>. B is at least as hard as A.</li>
+<li><b>NP-hard</b>: every problem in NP reduces to it. <b>NP-complete</b> = NP-hard <b>and in NP</b>.</li>
+<li><b>Cook's theorem: SAT is NP-complete.</b> Proof idea: an NTM run for p(n) steps is a p(n) × p(n) grid (the tableau); a Boolean formula says "this grid is a legal accepting run".</li>
+<li>To prove a new problem Q NP-complete: <b>(1) Q ∈ NP</b> (certificate + verifier), <b>(2) reduce a known NP-complete problem to Q</b> in polynomial time, <b>(3) prove ⇔</b>.</li>
+<li>Chain used in the papers: SAT → 3SAT → CLIQUE → VERTEX-COVER / INDEPENDENT-SET; 3SAT → 3-COLOURING; CLIQUE → SUBGRAPH-ISOMORPHISM.</li>
+<li>If any NP-complete problem has a polynomial algorithm, then <b>P = NP</b>.</li>
+</ol></div>
+
+<h2>1. A story: the sudoku and the answer sheet</h2>
+<p>Someone hands you a hard sudoku. Solving it from scratch may take you an hour of trying. Now someone hands you a <b>filled-in grid</b> and says "this is a solution". You check every row, column and box: two minutes. <b>Checking is easy even when solving looks hard.</b></p>
+<p>The filled-in grid is a <b>certificate</b> (a proof that the answer is yes). The two-minute check is a <b>verifier</b>. NP is the class of all yes/no problems that have such a short, quickly checkable certificate. The puzzle is whether every problem with that property can also be <i>solved</i> quickly. Nobody knows.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: polynomial time and P</h3>
+<p>Count steps as a function of input length n. <b>Polynomial</b> means at most nᵏ for some constant k (n, n², n³ ...). <b>Exponential</b> (2ⁿ) means doubling for each extra symbol. We call polynomial "fast enough": it survives faster computers and different (reasonable) machine models, since a DTM simulates a real computer with only a polynomial slowdown.</p>
+<div class="def"><dl><dt>P</dt><dd>The languages decided by a <b>deterministic</b> TM in time O(nᵏ) for some k. Examples: shortest path, 2-colourability, 2SAT, "is this number composite", sorting-style questions.</dd></dl></div>
+
+<h3>Idea 2: a certificate and a verifier</h3>
+<p>Problem <b>CLIQUE</b>: given a graph G and a number k, does G contain k vertices that are <b>all joined to each other</b>? Finding one may mean trying all subsets. But if I hand you a set S, you check every pair in S: at most k² lookups. Try it. Click vertices to build S and watch the verifier work.</p>
+<div id="gp"></div>
+<p>This graph has the triangle {a, b, c} and the triangle {d, e, f}. The same box also tests <b>independent set</b> and <b>vertex cover</b>; we need those in Idea 8.</p>
+
+<h3>Idea 3: NP, two equal definitions</h3>
+<div class="def"><dl><dt>NP, by verifier</dt><dd>L ∈ NP if there is a deterministic polynomial-time machine V and a polynomial p such that <b>w ∈ L ⇔ there is a certificate c with |c| ≤ p(|w|) and V accepts ⟨w, c⟩</b>.</dd>
+<dt>NP, by machine</dt><dd>L is decided by a <b>nondeterministic</b> TM in polynomial time (every branch has polynomial length; w ∈ L iff some branch accepts).</dd></dl></div>
+<p><b>Why they are the same.</b> (Verifier → NTM) The NTM <i>guesses</i> a certificate c, one symbol per branch, then runs V on ⟨w, c⟩. (NTM → verifier) The certificate is the list of choices along the accepting branch; V replays it. "NP" means <b>N</b>ondeterministic <b>P</b>olynomial. It does <b>not</b> mean "not polynomial".</p>
+<p>Notice the asymmetry: for a "no" answer there may be no short certificate at all. That is why P ⊆ NP is easy (a P machine needs no certificate: V just solves the problem and ignores c) but NP ⊆ P is the open question.</p>
+
+<h3>Idea 4: P versus NP</h3>
+<table class="mat"><tr><th>Fact</th><th>Status</th></tr>
+<tr><td>P ⊆ NP</td><td>proved (a deterministic machine is a nondeterministic machine with one choice)</td></tr>
+<tr><td>NP ⊆ PSPACE, and PSPACE ⊆ EXPTIME</td><td>proved (chapter 16)</td></tr>
+<tr><td>P = NP?</td><td><b>open</b>. Almost everyone believes P ≠ NP.</td></tr></table>
+
+<h3>Idea 5: reductions, "solve A by calling B"</h3>
+<p>You must solve problem A. A friend has a magic box for problem B. You write a translator f that turns any A-question into a B-question with the <b>same answer</b>, then ask the box. If f is quick and the box is quick, A is quick.</p>
+<div class="def"><dl><dt>Polynomial reduction A ≤ₚ B</dt><dd>A function f : Σ* → Σ* computable in polynomial time such that <b>for every w: w ∈ A ⇔ f(w) ∈ B</b>.</dd></dl></div>
+<table class="mat"><tr><th>Use</th><th>What it gives</th></tr>
+<tr><td>A ≤ₚ B and B ∈ P</td><td>A ∈ P (run f, then B's algorithm: polynomial ∘ polynomial = polynomial)</td></tr>
+<tr><td>A ≤ₚ B and A is NP-hard</td><td>B is NP-hard (<b>B is at least as hard as A</b>)</td></tr></table>
+<div class="trap"><h4>Direction</h4><p>To show a new problem Q is hard, reduce a <b>known-hard</b> problem to Q: <b>Known ≤ₚ Q</b>. The same direction as chapter 14. Reducing Q to the known problem only shows Q is easy if the known one is.</p></div>
+
+<h3>Idea 6: NP-hard, NP-complete, and what P = NP means</h3>
+<div class="def"><dl><dt>NP-hard</dt><dd>B is NP-hard if <b>every</b> A ∈ NP has A ≤ₚ B. (B itself need not be in NP.)</dd>
+<dt>NP-complete</dt><dd>B is NP-complete if <b>B ∈ NP</b> and B is NP-hard. These are the hardest problems in NP.</dd></dl></div>
+<p><b>Why a polynomial algorithm for one NP-complete problem gives P = NP.</b> Let B be NP-complete with a polynomial algorithm R. Take any A ∈ NP. Since B is NP-hard, A ≤ₚ B by some polynomial f. Then "compute f(w), run R" decides A in polynomial time. So every A ∈ NP is in P: NP ⊆ P, and with P ⊆ NP, P = NP. In the other direction, if any NP-complete problem is proved to need super-polynomial time, then P ≠ NP.</p>
+
+<h3>Idea 7: SAT and 3SAT</h3>
+<p>A <b>Boolean formula</b> is built from variables x₁, x₂, … and ∧ (and), ∨ (or), ¬ (not). A <b>literal</b> is a variable or its negation. A formula in <b>CNF</b> is an AND of <b>clauses</b>, each clause an OR of literals. <b>3SAT</b> allows at most 3 literals per clause.</p>
+<div class="def"><dl><dt>SAT</dt><dd>Given a Boolean formula φ, is there a <b>truth assignment</b> that makes φ true? SAT = { ⟨φ⟩ : φ is satisfiable }.</dd></dl></div>
+<table class="mat"><tr><th>Formula</th><th>Satisfiable?</th></tr>
+<tr><td>(x₁ ∨ x₂) ∧ (¬x₁ ∨ x₂)</td><td>yes: x₂ = 1</td></tr>
+<tr><td>(x₁) ∧ (¬x₁)</td><td>no: no assignment works</td></tr>
+<tr><td>(x₁ ∨ ¬x₂ ∨ x₃) ∧ (¬x₁ ∨ x₂ ∨ x₃)</td><td>yes: x₃ = 1</td></tr></table>
+<p><b>SAT ∈ NP:</b> certificate = an assignment (n bits); verifier = evaluate φ, one pass, linear time. The hard part is <i>finding</i> the assignment: 2ⁿ candidates.</p>
+
+<h3>Idea 8: Cook's theorem and the tableau</h3>
+<div class="key"><p><b>Cook's theorem (1971).</b> SAT is NP-complete. (Cook–Levin.)</p></div>
+<p>SAT ∈ NP was just shown. We must show <b>every</b> A ∈ NP reduces to SAT, and we know nothing about A except that an NTM N decides it in time p(n). So the reduction must work for <b>any</b> N. The trick: <b>turn the computation itself into a formula</b>.</p>
+<p><b>A story first.</b> Film the NTM's run frame by frame: frame j is the tape at time j. Stack the frames: that picture is a <b>tableau</b>, p(n) rows (time) by p(n) columns (tape cells). A run that reaches the accepting state is exactly a tableau with the right first row, legal rows in between, and the accept state somewhere. A formula can say all that.</p>
+<div id="tb"></div>
+<p>Above: N is a tiny machine that scans right over 1s and accepts on the blank. Each cell holds a tape symbol, with the <b>state written just before the symbol under the head</b>. Row 1 is the start. Each later row differs from the one above only near the head. That is why a <b>2 × 3 window</b> is enough to check legality, and why the formula is small.</p>
+<h4>The variables</h4>
+<p>One Boolean variable <b>x<sub>i,j,s</sub></b> for each cell (row i, column j) and each symbol s in C = Q ∪ Γ ∪ {#}. "x<sub>i,j,s</sub> = 1" means "cell (i, j) holds s". Number of variables: O(p(n)²) × |C|, polynomial. (The lecture note uses four families instead: state s(q, j), head position l(i, j), cell content c(i, j, t) and "cell unchanged" u(i, j); same idea, more names.)</p>
+<h4>The formula F(N, w) = φ<sub>cell</sub> ∧ φ<sub>start</sub> ∧ φ<sub>move</sub> ∧ φ<sub>accept</sub></h4>
+<table class="mat"><tr><th>Part</th><th>Says</th><th>Lecture-note statements</th></tr>
+<tr><td><b>φ<sub>cell</sub></b></td><td>every cell holds <b>exactly one</b> symbol: (OR over s of x<sub>i,j,s</sub>) AND for each pair s ≠ t, ¬(x<sub>i,j,s</sub> ∧ x<sub>i,j,t</sub>)</td><td>1, 2, 3 (one state, one head position, one symbol)</td></tr>
+<tr><td><b>φ<sub>start</sub></b></td><td>row 1 is <b>#, q₀, w₁ … wₙ, blanks, #</b>: a single AND of fixed variables</td><td>5</td></tr>
+<tr><td><b>φ<sub>move</sub></b></td><td>every 2 × 3 window is <b>legal</b> (one of finitely many allowed windows, given by δ, including windows where all three cells just copy down)</td><td>4 (unchanged cells), 6 (δ)</td></tr>
+<tr><td><b>φ<sub>accept</sub></b></td><td>the accepting state appears somewhere: OR over cells of x<sub>i,j,q<sub>acc</sub></sub></td><td>7</td></tr></table>
+<h4>Why it works</h4>
+<ul>
+<li><b>Polynomial size, computable fast.</b> p(n)² cells, each with a constant-size window formula (the window depends only on δ and |C|, not on n): F has O(p(n)²) pieces. We write it out mechanically, without ever running N.</li>
+<li><b>w ∈ A ⇒ F satisfiable.</b> Take an accepting branch; the tableau of that branch gives a satisfying assignment.</li>
+<li><b>F satisfiable ⇒ w ∈ A.</b> A satisfying assignment fills the grid with a legal start, legal moves (so each row follows from the one above by δ) and an accepting state: that is an accepting branch of N.</li>
+</ul>
+<p>So A ≤ₚ SAT for every A ∈ NP. With SAT ∈ NP, SAT is NP-complete. (The formula is already in CNF after small rewriting, so <b>CNF-SAT</b> is NP-complete too; with a little more work, 3SAT.) <b>Why Cook matters</b>: it gives the <i>first</i> NP-complete problem. Every other proof is a short reduction from a problem already known to be hard.</p>
+
+<h3>Idea 9: 3SAT ≤ₚ CLIQUE, one picture</h3>
+<p>Given φ with m clauses. Build a graph: <b>one vertex per literal occurrence</b>; join two vertices when they are in <b>different clauses</b> and are <b>not contradictory</b> (x and ¬x). Ask for a clique of size <b>k = m</b>. Step through it:</p>
+<div id="cr"></div>
+<p>Same construction on an <b>unsatisfiable</b> formula, (x₁) ∧ (¬x₁): two vertices x₁ and ¬x₁ with no edge. No 2-clique, and indeed no assignment.</p>
+<div id="cr2"></div>
+
+<h3>Idea 10: CLIQUE, INDEPENDENT SET and VERTEX COVER are one problem in three costumes</h3>
+<table class="mat"><tr><th>Problem</th><th>Question about (G, k)</th></tr>
+<tr><td>CLIQUE</td><td>k vertices, every pair joined?</td></tr>
+<tr><td>INDEPENDENT-SET</td><td>k vertices, <b>no</b> pair joined?</td></tr>
+<tr><td>VERTEX-COVER</td><td>k vertices such that <b>every edge touches</b> one of them?</td></tr></table>
+<ul>
+<li><b>CLIQUE ≤ₚ INDEPENDENT-SET.</b> A clique in G is an independent set in the <b>complement graph</b> Ḡ (join exactly the pairs G leaves unjoined). Map (G, k) to (Ḡ, k).</li>
+<li><b>INDEPENDENT-SET ≤ₚ VERTEX-COVER.</b> S is independent iff <b>V − S is a vertex cover</b> (no edge has both ends in S, so every edge has an end outside S). Map (G, k) to (G, n − k). The box in Idea 2 shows this: the last two answers always agree.</li>
+</ul>
+<p>Chained from 3SAT, all three are NP-complete. Each is in NP by a certificate (the vertex set) and a quick check.</p>
+
+<h3>Idea 11: more reductions the papers ask</h3>
+<h4>(a) 3-COLOURING from 3SAT (TF 2017-18 Q1b)</h4>
+<p>3-COL: can the vertices be coloured with 3 colours so that every edge has different colours at its ends? <b>In NP:</b> certificate = a colour per vertex; check each edge. <b>Hardness:</b> from φ build G<sub>φ</sub>:</p>
+<table class="mat"><tr><th>Gadget</th><th>Construction</th><th>Job</th></tr>
+<tr><td>Palette</td><td>a triangle T, F, B</td><td>their three colours are all different: call them <b>true, false, base</b></td></tr>
+<tr><td>Variable</td><td>vertices xᵢ, ¬xᵢ, joined to each other and both joined to B</td><td>one of the two gets "true", the other "false": a truth assignment</td></tr>
+<tr><td>OR(a, b) → r</td><td>new p, q, r; edges a–p, b–q, p–q, p–r, q–r</td><td>if a and b are both false, r is forced false; otherwise r can be true</td></tr>
+<tr><td>Clause (a ∨ b ∨ c)</td><td>r = OR(a, b), s = OR(r, c); join s to both F and B</td><td>s must be "true", so not all three literals are false</td></tr></table>
+<p>Size 3 + 2n + 6m: polynomial. φ satisfiable ⇔ G<sub>φ</sub> 3-colourable (both directions are in the worked answer below).</p>
+<h4>(b) Subgraph isomorphism from CLIQUE (TF 2017-18 Q12)</h4>
+<p>Given G₁, G₂: does G₁ contain a copy of G₂? Reduce CLIQUE: from (G, k) output G₁ = G and G₂ = the complete graph K<sub>k</sub>. G contains a copy of K<sub>k</sub> exactly when it has a k-clique.</p>
+<h4>(c) Dominating set certificate (TF Jan 2020 Q1a)</h4>
+<p>Dominating set: k vertices D such that every vertex is in D or adjacent to a vertex of D. Certificate = D. Verifier: check |D| ≤ k; for each vertex, check it is in D or has a neighbour in D: O(n²) time. So Dominating Set ∈ NP.</p>
+
+<h3>Idea 12: coping with a hard problem (TF 2023-24 Q1a, 2019-20 Q1b)</h3>
+<p>If your problem is NP-complete, do not expect a fast exact algorithm for all inputs. Options: <b>approximation algorithm</b> (guaranteed within a factor of optimal, e.g. a factor-2 vertex cover), <b>heuristic or local search</b> (no guarantee, often fine), <b>special cases</b> (restrict the input: trees, bounded degree, 2SAT instead of 3SAT), <b>exponential algorithm that is fine for small n</b> (backtracking, branch and bound), <b>randomised algorithms</b>. And do not waste months searching for a polynomial exact algorithm: you have proved the problem is as hard as all of NP.</p>
+
+<h2>3. Worked answers from past papers</h2>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q8, 2023-24 Q13, 2022-23 Q13(a), 2021-22, Jan 2020 Q12(a) · 7 + 8 marks</div>
+<div class="exam-q"><p>(a) State Cook's theorem and explain how every problem in NP reduces to SAT. (b) Explain why a polynomial-time algorithm for an NP-complete problem implies P = NP.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Statement.</b> SAT is NP-complete: SAT ∈ NP, and every language in NP is polynomial-time reducible to SAT.</p>
+<p><b>SAT ∈ NP.</b> A satisfying assignment is a certificate of length at most the number of variables; evaluating the formula takes linear time.</p>
+<p><b>SAT is NP-hard.</b> Let A ∈ NP, decided by an NTM N in time p(n), and let w be an input, n = |w|. Build a p(n) × p(n) tableau whose row j is the configuration of N at step j (state written before the scanned symbol; row 1 = # q₀ w₁ … wₙ blanks #). Variables x<sub>i,j,s</sub>: "cell (i, j) holds s". Define F = φ<sub>cell</sub> ∧ φ<sub>start</sub> ∧ φ<sub>move</sub> ∧ φ<sub>accept</sub>: φ<sub>cell</sub> each cell holds exactly one symbol; φ<sub>start</sub> row 1 is the start configuration on w; φ<sub>move</sub> each 2 × 3 window is a legal window of N (given by δ; windows far from the head just copy); φ<sub>accept</sub> some cell holds the accepting state.</p>
+<p><b>Correctness.</b> w ∈ A ⇒ an accepting branch exists ⇒ its tableau satisfies F. F satisfiable ⇒ a satisfying assignment is a legal accepting tableau ⇒ an accepting branch. So w ∈ A ⇔ F ∈ SAT.</p>
+<p><b>Size.</b> O(p(n)²) cells, constant-size formula per window, so F has size polynomial in n and is written out in polynomial time without simulating N. Hence A ≤ₚ SAT. ∎</p>
+<p><b>(b)</b> Suppose B is NP-complete and R decides B in polynomial time. For any A ∈ NP, A ≤ₚ B via a polynomial f (B is NP-hard). Then "on w, compute f(w), run R" decides A in time poly + poly(poly) = polynomial. So NP ⊆ P; as P ⊆ NP always, P = NP.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q13(a), Q1(a) · 6 + 9 marks</div>
+<div class="exam-q"><p>Define P and NP. Define the Boolean satisfiability problem with examples.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>P</b> = { L : some deterministic TM decides L in time O(nᵏ), some constant k }. <b>NP</b> = { L : some nondeterministic TM decides L in polynomial time }; equivalently, L has a polynomial-time verifier V and a polynomial p with w ∈ L ⇔ ∃ c, |c| ≤ p(|w|), V accepts ⟨w, c⟩. P ⊆ NP; whether P = NP is open.</p>
+<p><b>SAT.</b> Input: a Boolean formula φ over variables x₁ … xₙ with ∧, ∨, ¬. Question: is there a truth assignment making φ true? Example: (x₁ ∨ x₂) ∧ (¬x₁ ∨ x₂) is satisfiable (x₂ = 1); (x₁) ∧ (¬x₁) is not. SAT ∈ NP (certificate = assignment). By Cook's theorem SAT is NP-complete. 3SAT is the special case where φ is a CNF with at most three literals per clause.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q1(b), (c) · 20 marks and a figure</div>
+<div class="exam-q"><p>Given that 3SAT is NP-complete, prove that graph 3-colourability is NP-complete. Using the same graph framework, show the 3-colour graph for (x₁ ∨ ¬x₂ ∨ ¬x₃) ∧ (x₁ ∨ x₃ ∨ x₄).</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>1. In NP.</b> Certificate: a colour for each vertex. Verifier: for each edge, check the ends differ: O(|E|).</p>
+<p><b>2. Reduction 3SAT ≤ₚ 3-COL.</b> Given φ with variables x₁ … xₙ and clauses C₁ … C<sub>m</sub>, build G<sub>φ</sub>: palette triangle T, F, B; for each variable the vertices xᵢ, ¬xᵢ joined together and each joined to B; for each clause (a ∨ b ∨ c) the vertices of OR(a, b) = r and OR(r, c) = s (each OR gadget is a new triangle p, q, r with edges a–p, b–q), and s joined to both F and B. Size 3 + 2n + 6m, computed in polynomial time.</p>
+<p><b>3. (⇒)</b> Given a satisfying assignment, colour each literal vertex true or false accordingly (consistent: xᵢ and ¬xᵢ are adjacent and both adjacent to B). In every clause some literal is true; if a or b is true, OR(a, b) can be coloured true (a true: p false, q base; b true: p base, q false); if neither, c is true and r can be coloured freely, then OR(r, c) gives s = true. s = true is allowed next to F and B. So G<sub>φ</sub> is 3-colourable. <b>(⇐)</b> In any 3-colouring, every clause vertex s is adjacent to F and B, so it is coloured true. If a, b, c were all false, OR(a, b) forces r = false and then OR(r, c) forces s = false: contradiction. So each clause has a true literal, and the colours of the variable vertices form a satisfying assignment.</p>
+<p><b>Conclusion.</b> φ satisfiable ⇔ G<sub>φ</sub> 3-colourable, so 3-COL is NP-hard, and with step 1 NP-complete.</p>
+<p><b>(c)</b> For the given formula: n = 4 variables, m = 2 clauses, so 3 + 8 + 12 = 23 vertices. Draw the palette triangle; x₁, ¬x₁ … x₄, ¬x₄ each joined in pairs and to B; for clause 1 the gadget r₁ = OR(x₁, ¬x₂), s₁ = OR(r₁, ¬x₃) with s₁ joined to F and B; for clause 2, r₂ = OR(x₁, x₃), s₂ = OR(r₂, x₄) with s₂ joined to F and B.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q12 · 15 marks</div>
+<div class="exam-q"><p>The subgraph isomorphism problem: given graphs G₁ and G₂, does G₁ contain a copy of G₂ as a subgraph? Prove it is NP-complete.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>In NP.</b> Certificate: a subset of |V(G₂)| nodes of G₁ together with a one-to-one map from V(G₂). Verifier: check the map is one-to-one and every edge of G₂ goes to an edge of G₁: O(|V₂|² ) lookups.</p>
+<p><b>NP-hard: CLIQUE ≤ₚ SUBGRAPH-ISO.</b> From (G, k) output G₁ = G and G₂ = K<sub>k</sub> (k nodes, all pairs joined); building K<sub>k</sub> is O(k²). If G has a k-clique, those k nodes with all their edges are a copy of K<sub>k</sub>. If G₁ contains a copy of K<sub>k</sub>, its k nodes are pairwise joined: a k-clique. So (G, k) ∈ CLIQUE ⇔ (G₁, G₂) ∈ SUBGRAPH-ISO. CLIQUE is NP-complete (from 3SAT), so SUBGRAPH-ISO is NP-complete. ∎</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">Reduction exercise built on the lecture chain · the standard 3SAT to CLIQUE proof</div>
+<div class="exam-q"><p>Show 3SAT ≤ₚ CLIQUE, and then CLIQUE ≤ₚ VERTEX-COVER.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>3SAT ≤ₚ CLIQUE.</b> φ = C₁ ∧ … ∧ C<sub>m</sub>. Vertices: one for each literal occurrence (j, ℓ) = "literal ℓ in clause j". Edges: (j, ℓ) – (j′, ℓ′) iff j ≠ j′ and ℓ ≠ ¬ℓ′. k = m. Polynomial: at most (3m)² pairs to test. (⇒) A satisfying assignment makes some literal true in each clause; pick one per clause: different clauses, and two true literals cannot be contradictory, so the m picks form a clique. (⇐) An m-clique has no two vertices in one clause (no edge there), so exactly one per clause; set those literals true (no contradictions, so consistent; unmentioned variables arbitrary): every clause is satisfied.</p>
+<p><b>CLIQUE ≤ₚ VERTEX-COVER.</b> (G, k) ↦ (Ḡ, n − k). S is a k-clique in G ⇔ S is an independent set in Ḡ ⇔ V − S is a vertex cover of Ḡ of size n − k. Complementing a graph is O(n²). Both problems are in NP (the vertex set is the certificate).</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF Jan 2020 Q1(a) · 6 marks</div>
+<div class="exam-q"><p>Given an instance of the Dominating Set problem, describe how a certificate can be used to determine whether Dominating Set is in NP.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>Instance: graph G = (V, E) and integer k. A <b>dominating set</b> is D ⊆ V such that every vertex is in D or adjacent to a member of D. <b>Certificate:</b> a set D of at most k vertices, written as a list: at most n numbers, polynomial in the input. <b>Verifier:</b> (1) check |D| ≤ k; (2) for each vertex v, check v ∈ D or some edge (v, d) with d ∈ D; (3) accept iff every vertex passes. Time O(n · |D| · log n) or at worst O(n²): polynomial. If a dominating set of size ≤ k exists, the right certificate makes V accept; if not, no certificate does. (Equivalently an NTM guesses D.) So Dominating Set ∈ NP.</p>
+</div></details></div>
+
+<h2>4. Where does it sit?</h2>
+<p>For each problem choose its status as far as anyone knows.</p>
+<div id="cl"></div>
+
+<h2>Exam mode</h2>
+<p>Complexity appears in <b>every recent paper</b>: Cook's theorem and "poly algorithm for NP-complete ⇒ P = NP" (five of the last seven), the class relationships (chapter 16), and now and then a reduction (2017-18, Jan 2020). The definitions and the Cook outline are <b>free marks</b>: they are fixed, so memorise them.</p>
+<div class="write"><h4>What to write · Cook's theorem (7 + 8 marks)</h4><ol>
+<li><b>State it:</b> "SAT is NP-complete: SAT ∈ NP and every A ∈ NP is polynomial-time reducible to SAT."</li>
+<li><b>SAT ∈ NP</b> in one line (certificate = assignment, verify in linear time).</li>
+<li><b>Setup:</b> A decided by NTM N in time p(n); the tableau, p(n) × p(n), rows = configurations.</li>
+<li><b>Variables and the four parts</b> φ<sub>cell</sub>, φ<sub>start</sub>, φ<sub>move</sub>, φ<sub>accept</sub>, each in one line.</li>
+<li><b>Both directions</b> (accepting run ⇒ satisfying assignment; satisfying assignment ⇒ accepting run) and <b>polynomial size</b>.</li>
+<li><b>Conclude</b> A ≤ₚ SAT, and the P = NP consequence if asked.</li></ol></div>
+<div class="write"><h4>What to write · prove Q is NP-complete</h4><ol>
+<li><b>Q ∈ NP:</b> name the certificate, its size, the verifier and its running time.</li>
+<li><b>Choose a known NP-complete P</b> (3SAT, CLIQUE ...). Write "<b>P ≤ₚ Q</b>".</li>
+<li><b>Construction:</b> from an arbitrary instance of P, build an instance of Q. Say why it takes polynomial time (count vertices and edges).</li>
+<li><b>Correctness:</b> (⇒) yes-instance of P gives yes-instance of Q; (⇐) the converse. <b>Both</b> directions.</li>
+<li><b>Conclude:</b> Q is NP-hard; with step 1, NP-complete.</li></ol></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>"NP means not polynomial".</b> It means nondeterministic polynomial. Every problem in P is in NP.</li>
+<li><b>Reducing the wrong way.</b> New problem Q: write <b>Known ≤ₚ Q</b>. Reducing Q to 3SAT proves only that Q is in NP.</li>
+<li><b>Forgetting step 1.</b> NP-hard is not NP-complete. Without "Q ∈ NP" you have not finished.</li>
+<li><b>Proving only one direction</b> of "x ∈ P ⇔ f(x) ∈ Q".</li>
+<li><b>A reduction that is not polynomial</b> (for example, solving the instance of P by brute force inside f). State f's cost.</li>
+<li><b>Calling certificates "solutions found quickly".</b> A certificate is <i>checked</i> quickly; finding it is the hard part.</li>
+<li><b>Cook's formula depends on N and w.</b> It is built by writing out windows, never by running N; running N could take exponential time.</li>
+<li><b>Saying "P ≠ NP is proved"</b>. It is believed, not proved. P ⊆ NP is proved.</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div><div id="p8"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>P: deterministic polynomial time. NP: polynomial-time verifier with a short certificate = nondeterministic polynomial time. P ⊆ NP; P = NP is open.</li>
+<li>A ≤ₚ B: polynomial f with w ∈ A ⇔ f(w) ∈ B. Known-hard ≤ₚ new.</li>
+<li>NP-complete = in NP and NP-hard. One polynomial algorithm for any NP-complete problem gives P = NP (compose the reduction with it).</li>
+<li>Cook: SAT is NP-complete. Tableau of an NTM run; F = φ<sub>cell</sub> ∧ φ<sub>start</sub> ∧ φ<sub>move</sub> ∧ φ<sub>accept</sub>; polynomial size; accepting run ⇔ satisfying assignment.</li>
+<li>3SAT → CLIQUE (literal vertices, no edges inside a clause or between x and ¬x, k = m). CLIQUE → INDEPENDENT-SET (complement graph) → VERTEX-COVER (V − S). 3SAT → 3-COL (palette, variable, OR gadgets). CLIQUE → SUBGRAPH-ISO (G₂ = K<sub>k</sub>).</li>
+<li>NP-completeness proof: in NP; reduction; polynomial; both directions.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+graphPick('#gp', { pos: [[60, 50], [150, 50], [105, 130], [240, 60], [300, 140], [220, 160]], edges: [[0, 1], [0, 2], [1, 2], [3, 4], [3, 5], [4, 5], [2, 5]] });
+tableau('#tb', [
+  ['#', 'q₀', '1', '1', '␣', '#'],
+  ['#', '1', 'q₀', '1', '␣', '#'],
+  ['#', '1', '1', 'q₀', '␣', '#'],
+  ['#', '1', '1', '␣', 'q<sub>acc</sub>', '#'],
+]);
+cliqueRed('#cr', [[1, 2, 3], [-1, -2, 3], [1, -2, -3]]);
+cliqueRed('#cr2', [[1], [-1]]);
+classify('#cl', [
+  { q: 'Shortest path between two vertices.', a: 'p', why: 'Breadth-first search or Dijkstra: polynomial.' },
+  { q: '2-colourability: can the graph be coloured with 2 colours?', a: 'p', why: 'Breadth-first search, colouring alternately: polynomial. (3 colours is NP-complete.)' },
+  { q: 'SAT', a: 'c', why: 'Cook\'s theorem.' },
+  { q: 'CLIQUE', a: 'c', why: 'In NP (the clique is the certificate). NP-hard by 3SAT to CLIQUE.' },
+  { q: 'VERTEX-COVER', a: 'c', why: 'In NP; NP-hard because INDEPENDENT-SET reduces to it via V − S.' },
+  { q: '3-colourability', a: 'c', why: 'In NP; NP-hard by the 3SAT gadget reduction (TF 2017-18 Q1b).' },
+  { q: '2SAT (every clause has at most 2 literals)', a: 'p', why: 'Solved in linear time with implication graphs. So not every restriction of SAT is hard; 3SAT is where it turns.' },
+  { q: 'Graph isomorphism: are two graphs the same up to renaming?', a: 'u', why: 'In NP (certificate = the renaming). Not known to be in P and not known to be NP-complete: a famous in-between case.' },
+  { q: 'A<sub>TM</sub> (chapter 14)', a: 'x', why: 'Undecidable, so certainly not in NP (every NP problem is decidable, even by brute force over certificates).' },
+], { p: 'In P', c: 'NP-complete', u: 'In NP, status unknown', x: 'Not in NP' });
+
+practice('#p1', { id: 'c15-1', src: 'TF 2017-18 Q13(a), Q1(a) · 15 marks', q: 'Define P and NP. Define SAT with two examples, one satisfiable and one not.',
+  steps: ['NP has two definitions; give one and mention the other.', 'An unsatisfiable formula can be as short as (x) AND (not x).'],
+  answer: '<p>P: decided by a deterministic TM in time O(nᵏ). NP: decided by a nondeterministic TM in polynomial time = has a polynomial-time verifier with certificates of polynomial length. P ⊆ NP; P = NP open. SAT: is a given Boolean formula satisfiable? (x₁ ∨ x₂) ∧ (¬x₁ ∨ x₂) is satisfiable (x₂ = 1). (x₁) ∧ (¬x₁) is not. SAT ∈ NP: the assignment is the certificate.</p>' });
+practice('#p2', { id: 'c15-2', src: 'TF Jan 2020 Q12(a) · 15 marks', q: 'State Cook\'s theorem. Explain why a polynomial-time algorithm for an NP-complete problem implies P = NP.',
+  steps: ['Cook: which problem is NP-complete, and what two things does that need?', 'Take any A in NP: it reduces to the NP-complete problem. Then what is the running time of "reduce, then solve"?'],
+  answer: '<p>Cook: SAT is NP-complete (in NP; every language in NP reduces to it in polynomial time). If B is NP-complete and R solves B in polynomial time, any A ∈ NP has a polynomial reduction f to B, so "compute f(w), run R" decides A in polynomial time (a polynomial of a polynomial). So NP ⊆ P, and P ⊆ NP always: P = NP.</p>' });
+practice('#p3', { id: 'c15-3', src: 'TF 2024-25 Q8, 2022-23 Q13, 2021-22 · 15 marks', q: 'Prove Cook\'s theorem: SAT is NP-hard. Describe the formula you build and why it has polynomial size.',
+  steps: ['What object represents a whole run of the NTM? How big is it?', 'Four parts of the formula: cells, start, moves, accept.', 'Why 2 × 3 windows and not the whole row?'],
+  answer: '<p>A ∈ NP via NTM N, time p(n). Tableau p(n) × p(n): row j = configuration at step j. Variables x<sub>i,j,s</sub>. F = φ<sub>cell</sub> (each cell exactly one symbol) ∧ φ<sub>start</sub> (row 1 = # q₀ w blanks #) ∧ φ<sub>move</sub> (every 2 × 3 window legal under δ) ∧ φ<sub>accept</sub> (accepting state somewhere). Accepting branch ⇒ its tableau satisfies F; satisfying assignment ⇒ legal accepting tableau ⇒ accepting branch. Size O(p(n)²) windows of constant size, written out without running N. So w ∈ A ⇔ F ∈ SAT; A ≤ₚ SAT.</p>' });
+practice('#p4', { id: 'c15-4', src: 'Dominating set, TF Jan 2020 Q1(a) · 6 marks', q: 'Show that Dominating Set (is there a set D of at most k vertices such that every vertex is in D or adjacent to a vertex in D?) is in NP using a certificate.',
+  steps: ['What is the certificate, and how long is it?', 'Write the verifier as three checks and give its running time.'],
+  answer: '<p>Certificate: the set D as a list of at most k vertex names. Verifier: check |D| ≤ k; for every vertex v, check v ∈ D or some neighbour of v is in D; accept iff all pass. O(n²) time, polynomial. A dominating set exists iff some certificate is accepted, so Dominating Set ∈ NP.</p>' });
+practice('#p5', { id: 'c15-5', src: 'TF 2017-18 Q12 · 15 marks', q: 'Prove that subgraph isomorphism is NP-complete.',
+  steps: ['Which of the three steps of an NP-completeness proof is easy here?', 'Pick CLIQUE as the known problem. What should G₂ be, as a function of k?'],
+  answer: '<p>In NP: certificate = the chosen nodes of G₁ and the one-to-one map; check every G₂ edge maps to a G₁ edge. Hardness: CLIQUE ≤ₚ SUBGRAPH-ISO: (G, k) ↦ (G₁ = G, G₂ = K<sub>k</sub>). G has a k-clique ⇔ G contains a copy of K<sub>k</sub>. Construction O(k²). Both directions hold. So NP-complete.</p>' });
+practice('#p6', { id: 'c15-6', src: 'TF 2017-18 Q1(b) · 20 marks', q: 'Given that 3SAT is NP-complete, prove that 3-colourability is NP-complete. Name every gadget.',
+  steps: ['Certificate and verifier first (the easy 3 marks).', 'Palette triangle T, F, B. Then variable gadgets. Then one OR gadget per pair.', 'Why must every clause vertex s be coloured "true"? What does that force on a, b, c?'],
+  answer: '<p>In NP: certificate = a colour per vertex, verify every edge. Reduction from 3SAT: palette triangle T, F, B; variable vertices xᵢ, ¬xᵢ joined to each other and to B; OR gadget OR(a, b) = triangle p, q, r with a–p, b–q, r forced false if a, b both false and free otherwise; clause (a ∨ b ∨ c): r = OR(a, b), s = OR(r, c), s joined to F and B (so s = true). Size 3 + 2n + 6m. φ satisfiable ⇒ colour by the assignment, every s coloured true. 3-colouring ⇒ every s is true ⇒ not all of a, b, c false ⇒ the variable colours satisfy every clause.</p>' });
+practice('#p7', { id: 'c15-7', src: 'Standard chain, lecture 8 · 10 marks', q: 'Show that (G, k) is a yes-instance of CLIQUE iff (Ḡ, n − k) is a yes-instance of VERTEX-COVER, where Ḡ is the complement graph.',
+  steps: ['A clique has all pairs joined. What does that make it in Ḡ?', 'S independent in a graph H means V − S does what to the edges of H?'],
+  answer: '<p>S is a clique in G ⇔ no pair of S is an edge of Ḡ ⇔ S is independent in Ḡ ⇔ every edge of Ḡ has an endpoint outside S ⇔ V − S is a vertex cover of Ḡ. |V − S| = n − k when |S| = k. The map (G, k) ↦ (Ḡ, n − k) takes O(n²) time. Hence CLIQUE ≤ₚ VERTEX-COVER.</p>' });
+practice('#p8', { id: 'c15-8', src: 'TF 2023-24 Q1(a), 2019-20 Q13 · 8 marks', q: '(a) True or false: if SAT has a polynomial-time algorithm then P = NP. (b) You have shown your scheduling problem is NP-complete. What can you do about it?',
+  steps: ['(a) Which direction of the reduction do you need? Every NP problem reduces to SAT.', '(b) Do not say "give up". List at least three practical options.'],
+  answer: '<p>(a) True: SAT is NP-complete, so every A ∈ NP reduces to it in polynomial time; composing with the polynomial algorithm decides A in polynomial time. (b) Do not hunt for an exact polynomial algorithm. Use an approximation algorithm with a guarantee, a heuristic or local search, restrict to a special case with structure (small inputs, bounded degree, trees), use an exponential algorithm that is fast enough for the sizes you need (backtracking, branch and bound), or randomisation.</p>' });
+</script>
+</body>
+</html>
