@@ -19,12 +19,12 @@ const BOOK = {
       ["ch/07-joint-marginal-conditional-independence.html", "Joint, marginal, conditional, independence", "random vars"],
       ["ch/08-expectation-variance-covariance-chebyshev.html", "Expectation, variance, covariance, Chebyshev", "random vars"] ] },
     { title: "Part IV \u00b7 Named distributions", chapters: [
-      ["ch/09-binomial-poisson-hypergeometric-multinomial.html", "Binomial, Poisson, hypergeometric, multinomial", "discrete"] ] },
-    { title: "Part IV \u00b7 Named distributions (coming)", soon: true, chapters: [
+      ["ch/09-binomial-poisson-hypergeometric-multinomial.html", "Binomial, Poisson, hypergeometric, multinomial", "discrete"],
       ["ch/10-normal-and-exponential.html", "Normal and exponential", "continuous"] ] },
-    { title: "Part V \u00b7 Inference", soon: true, chapters: [
+    { title: "Part V \u00b7 Inference", chapters: [
       ["ch/11-sampling-distributions-clt-t-chi.html", "Sampling distributions, CLT, t, chi-square, F", "inference"],
-      ["ch/12-hypothesis-testing.html", "Hypothesis testing: z-test, t-test, confidence intervals", "inference"],
+      ["ch/12-hypothesis-testing.html", "Hypothesis testing: z-test, t-test, confidence intervals", "inference"] ] },
+    { title: "Part V \u00b7 Inference (coming)", soon: true, chapters: [
       ["ch/13-proportion-tests-and-chi-square.html", "Proportion tests and chi-square tests", "inference"],
       ["ch/14-one-way-and-two-way.html", "One-way and two-way ANOVA", "inference"] ] },
     { title: "Part VI \u00b7 Relationships", soon: true, chapters: [

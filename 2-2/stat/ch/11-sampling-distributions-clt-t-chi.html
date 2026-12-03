@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling distributions, CLT, t, chi-square, F · MATH 243</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">MATH 243</a> · Part V · Inference</div>
+<h1>Sampling distributions, CLT, t, chi-square, F</h1>
+<p class="lede">This chapter is the bridge into hypothesis tests. Most of the TF marks here are for theory: parameter or statistic, stratified sampling, the central limit theorem with an "algorithm" and its uses in computer science, and degrees of freedom. There is one numerical type, a sample mean read from the z table. The t, χ² and F tables are used in the next three chapters, so learn here what each one is and how to read it.</p>
+<p class="key"><b>Types.</b> (A) Population and sample, parameter and statistic <span class="tag hot">22-23 Q7(a)(i)</span>. (B) Stratified random sampling <span class="tag hot">23-24 Q6(c)</span>. (C) CLT: meaning, algorithm, use in CS <span class="tag hot">23-24 Q6(b)</span>. (D) Probability for a sample mean, or a difference of two means <span class="tag">2016-17, slide exercise</span>. (E) t, χ², F: what they are, d.f., reading the tables <span class="tag hot">23-24 Q7(a) (d.f.), every test question</span>. (F) Quantile and normal probability plots <span class="tag">syllabus, no TF yet</span>.<br>Mandatory: 10 cards. Worked: 4. From Walpole: 5 more at the end.</p>
+
+<h2>The idea, one step at a time</h2>
+<p>Story: you want the average height of all 10,000 students at a university. You measure 40 of them and get \(\bar x = 66.2\) inches. A friend measures a different 40 and gets 65.7. Neither is the true average. How far off can a sample mean be? This chapter answers that.</p>
+
+<h3>1. Population, sample, parameter, statistic</h3>
+<p>All 10,000 students are the <b class="term">population</b>. The 40 you measured are a <b class="term">sample</b>. A number that describes the population (true mean \(\mu\), s.d. \(\sigma\), proportion \(P\)) is a <b class="term">parameter</b>: fixed, but usually unknown. A number computed from the sample (\(\bar x\), \(s\), \(\hat p\)) is a <b class="term">statistic</b>: known, but it changes from sample to sample. Memory aid: <b>P</b>opulation ↔ <b>P</b>arameter, <b>S</b>ample ↔ <b>S</b>tatistic.</p>
+
+<h3>2. Stratified sampling</h3>
+<p>The university has 4 levels, and level-4 students are taller on average. A purely random 40 might, by bad luck, contain almost no level-4 students. So split the population into non-overlapping groups that are alike inside (<b class="term">strata</b>: here the 4 levels), and draw a simple random sample from <b>every</b> stratum, usually in proportion to its size: \(n_h = n\frac{N_h}{N}\). This is <b class="term">stratified random sampling</b>. Every group is represented, and the estimate varies less. (Chapter 1 has the other sampling methods.)</p>
+
+<h3>3. The sampling distribution</h3>
+<p>Imagine taking every possible sample of 40 and writing down each \(\bar x\). Those \(\bar x\) values have their own distribution, the <b class="term">sampling distribution</b> of \(\bar X\). Two facts:</p>
+<ul><li>It is centred on the truth: \(E(\bar X) = \mu\).</li>
+<li>It is narrower than the population: \(\operatorname{Var}(\bar X) = \frac{\sigma^2}{n}\). Averages of 40 people vary less than single people do.</li></ul>
+<p>The s.d. of a statistic is its <b class="term">standard error</b> (s.e.). For the mean, s.e. \(= \frac{\sigma}{\sqrt n}\). Four times the sample size halves the s.e.</p>
+
+<h3>4. Sampling without replacement from a small population</h3>
+<p>If the population has only \(N\) items and you sample without replacement, the s.e. shrinks a little more: multiply by \(\sqrt{\frac{N-n}{N-1}}\) (the <b class="term">finite population correction</b>). It matters when \(n\) is more than about 5% of \(N\).</p>
+
+<h3>5. The central limit theorem</h3>
+<p>Here is the surprise. Take a lopsided population: a loaded die that shows 1 most often (left picture). Average 2 rolls, then 10 rolls. The distribution of the average becomes a bell curve, centred on the population mean 2.29.</p>
+<figure><div class="figrow">
+<div><div class="figlabel">population (n = 1): skewed</div><div id="f-c1"></div></div>
+<div><div class="figlabel">mean of n = 2 rolls</div><div id="f-c2"></div></div>
+<div><div class="figlabel">mean of n = 10 rolls: a bell</div><div id="f-c10"></div></div></div>
+<figcaption>Loaded die: \(P(1, 2, \dots, 6) = 0.40, 0.25, 0.15, 0.10, 0.06, 0.04\); \(\mu = 2.29\), \(\sigma = 1.43\). The bars are the exact distribution of \(\bar x\). The spread shrinks like \(\sigma/\sqrt n\) and the shape turns normal.</figcaption></figure>
+<p><b class="term">Central limit theorem (CLT)</b>: whatever the shape of the population (with mean \(\mu\), finite s.d. \(\sigma\)), for large \(n\) the sample mean is approximately normal: \(\bar X\approx N\!\left(\mu,\frac{\sigma^2}{n}\right)\), so \(Z = \frac{\bar X - \mu}{\sigma/\sqrt n}\approx N(0,1)\). In practice "large" means \(n\ge30\). If the population is itself normal, this is exact for every \(n\).</p>
+
+<h3>6. Two samples</h3>
+<p>Two independent samples, sizes \(n_1, n_2\). The difference \(\bar X_1 - \bar X_2\) is (approximately) normal with mean \(\mu_1 - \mu_2\) and variance \(\frac{\sigma_1^2}{n_1} + \frac{\sigma_2^2}{n_2}\). Variances add, as in Chapter 10.</p>
+
+<h3>7. When σ is unknown and n is small: t</h3>
+<p>Usually we do not know \(\sigma\), so we put the sample s.d. \(s\) in its place: \(T = \frac{\bar X - \mu}{s/\sqrt n}\). With a small sample, \(s\) itself wobbles, so \(T\) is more spread out than \(Z\): its curve has fatter tails. That curve is the <b class="term">t distribution</b> with \(n - 1\) <b class="term">degrees of freedom</b> (d.f.), found by Gosset ("Student"). The population must be normal.</p>
+<figure><div class="figrow">
+<div><div class="figlabel">Z: beyond ±1.96 is 0.05</div><div id="f-z"></div></div>
+<div><div class="figlabel">t with 3 d.f.: beyond ±1.96 is 0.145</div><div id="f-t3"></div></div></div>
+<figcaption>Fatter tails, so the t critical values are bigger: \(t_{0.025,3} = 3.182\) instead of 1.96. As d.f. grow, t becomes Z (bottom row of the t table: 1.960).</figcaption></figure>
+
+<h3>8. Degrees of freedom</h3>
+<p>Five numbers have mean 10. Choose any four freely (say 8, 12, 9, 13); the fifth is forced to be 8, so that the total is 50. Only 4 of the 5 are free. The <b class="term">degrees of freedom</b> are the number of values that can vary freely after the restrictions (here: one estimated mean). That is why \(s^2\) divides by \(n - 1\) and the one-sample t has \(n - 1\) d.f.; a pooled two-sample t has \(n_1 + n_2 - 2\); an \(r\times c\) table has \((r-1)(c-1)\).</p>
+
+<h3>9. Chi-square: adding up squared z's</h3>
+<p>Square a standard normal and add \(v\) of them: \(\chi^2 = Z_1^2 + \cdots + Z_v^2\) has the <b class="term">chi-square distribution</b> with \(v\) d.f. It is never negative, skewed to the right, mean \(v\), variance \(2v\). For samples from a normal population, \(\frac{(n-1)s^2}{\sigma^2}\sim\chi^2_{n-1}\). Used for goodness of fit and independence tests (Chapter 13), always with the right tail.</p>
+<figure><div class="figrow"><div><div class="figlabel">\(\chi^2\) with 4 d.f.: area 0.05 to the right of \(\chi^2_{0.05,4} = 9.488\)</div><div id="f-chi"></div></div></div></figure>
+
+<h3>10. F: a ratio of two variances</h3>
+<p>Divide two independent chi-squares, each by its d.f.: \(F = \frac{\chi^2_1/v_1}{\chi^2_2/v_2}\). This has the <b class="term">F distribution</b> with \((v_1, v_2)\) d.f., numerator first. For two normal samples with equal \(\sigma\), \(F = \frac{s_1^2}{s_2^2}\). ANOVA (Chapter 14) compares "variance between groups" with "variance within groups" this way, again with the right tail only.</p>
+<figure><div class="figrow"><div><div class="figlabel">F with (2, 9) d.f.: area 0.05 to the right of \(F_{0.05}(2,9) = 4.26\) (23-24 Q8(b))</div><div id="f-F"></div></div></div></figure>
+
+<h3>11. Reading the three tables</h3>
+<div class="tbl"><table>
+<tr><th>Table</th><th>Find the row by</th><th>Find the column by</th><th>The number is the point with area α to its right</th></tr>
+<tr><td>t</td><td>d.f. \(v\)</td><td>"one-tail" α (top row) or "two-tails" α (second row)</td><td>\(t_{0.025,13} = 2.160\) (one-tail 0.025 = two-tails 0.05)</td></tr>
+<tr><td>χ²</td><td>d.f. \(v\)</td><td>α</td><td>\(\chi^2_{0.05,4} = 9.488\)</td></tr>
+<tr><td>F</td><td>denominator d.f. \(v_2\)</td><td>numerator d.f. \(v_1\); one page per α</td><td>\(F_{0.05}(2,9) = 4.26\)</td></tr>
+</table></div>
+
+<h3>12. Is my sample from a normal population? The Q-Q plot</h3>
+<p>The t-test needs a normal population. With 10 numbers, a histogram is too rough to tell. Instead, sort the data and ask: "if the data were normal, where should the \(i\)-th smallest value sit?" The \(i\)-th of \(n\) sorted values cuts off a fraction \(f_i = \frac{i - 0.5}{n}\) of the data. Its <b class="term">quantile</b> is that value. For a normal population it should be near \(\mu + z_i\sigma\), where \(\Phi(z_i) = f_i\).</p>
+<ul>
+<li><b class="term">Quantile plot</b>: sorted \(x_{(i)}\) against \(f_i\). Read the median at \(f = 0.5\), quartiles at 0.25 and 0.75.</li>
+<li><b class="term">Normal quantile-quantile (Q-Q) plot</b>: sorted \(x_{(i)}\) against the normal quantiles \(z_i\). A <b class="term">normal probability plot</b> is the same picture with the axis labelled in probabilities \(f_i\) instead of \(z_i\).</li>
+<li>Reading: points close to a straight line ⇒ normal is fine. The line's height at \(z = 0\) estimates \(\mu\), its slope estimates \(\sigma\). A curve that bends one way ⇒ skewed data. An S shape ⇒ tails too heavy or too light.</li></ul>
+<figure><div class="figrow"><div><div class="figlabel">Normal Q-Q plot of 10 heights (TF 2021-22 Q8(a) data); dashed line \(x = 67 + 3.13z\)</div><div id="f-qq"></div></div></div>
+<figcaption>Close to the line, so assuming a normal population for the t-test of Chapter 12 is reasonable. The two ends lean towards the middle (63 sits above the line, 71 below), so the tails are a little short. With 10 points that is normal wobble.</figcaption></figure>
+
+<div class="khata"><h4>Copy into your khata · definitions</h4>
+<div class="tbl"><table>
+<tr><th></th><th>Parameter</th><th>Statistic</th></tr>
+<tr><td>Describes</td><td>the population</td><td>a sample</td></tr>
+<tr><td>Value</td><td>fixed, usually unknown</td><td>known, varies from sample to sample (a random variable)</td></tr>
+<tr><td>Symbols</td><td>\(\mu,\ \sigma^2,\ P\)</td><td>\(\bar x,\ s^2,\ \hat p\)</td></tr>
+<tr><td>Use</td><td>what we want to know</td><td>estimates or tests the parameter</td></tr>
+</table></div>
+<p><b>Stratified random sampling</b>: divide a heterogeneous population of size \(N\) into non-overlapping, internally homogeneous strata of sizes \(N_1,\dots,N_k\); draw a simple random sample from each stratum, often \(n_h = n\frac{N_h}N\). Example: 1000 students in 4 levels (400, 300, 200, 100) and \(n = 50\): take 20, 15, 10, 5. Gives representation of every stratum and a smaller s.e.</p>
+<p><b>Sampling distribution</b>: the probability distribution of a statistic over all possible samples of size \(n\). <b>Standard error</b>: the s.d. of a statistic.</p>
+<p><b>Degrees of freedom</b>: number of observations free to vary after the restrictions (parameters estimated from the data). One-sample t: \(n - 1\); pooled t: \(n_1 + n_2 - 2\); \(\chi^2\) goodness of fit: \(k - 1 - m\); \(r\times c\) table: \((r-1)(c-1)\).</p>
+</div>
+
+<div class="khata"><h4>Copy into your khata · sampling distribution of x̄ and the CLT</h4>
+<p>\(X_1,\dots,X_n\) independent, each with mean \(\mu\) and variance \(\sigma^2\), \(\bar X = \frac1n\sum X_i\):</p>
+\[E(\bar X) = \frac1n\sum E(X_i) = \frac{n\mu}n = \mu,\qquad \operatorname{Var}(\bar X) = \frac1{n^2}\sum\operatorname{Var}(X_i) = \frac{n\sigma^2}{n^2} = \frac{\sigma^2}n,\qquad \text{s.e.} = \frac\sigma{\sqrt n}.\]
+<p>Without replacement from \(N\): s.e. \(= \dfrac{\sigma}{\sqrt n}\sqrt{\dfrac{N-n}{N-1}}\).</p>
+<p><b>CLT</b>: if \(\bar X\) is the mean of a random sample of size \(n\) from any population with mean \(\mu\) and finite variance \(\sigma^2\), then as \(n\to\infty\) the distribution of \(Z = \dfrac{\bar X - \mu}{\sigma/\sqrt n}\) approaches \(N(0,1)\). Good when \(n\ge30\); exact for any \(n\) if the population is normal. Same for the sum: \(\sum X_i\approx N(n\mu, n\sigma^2)\).</p>
+<p><b>Two means</b>: \(\bar X_1 - \bar X_2\approx N\!\left(\mu_1 - \mu_2,\ \dfrac{\sigma_1^2}{n_1} + \dfrac{\sigma_2^2}{n_2}\right)\).</p>
+<p><b>CLT algorithm</b>: 1. Read \(\mu, \sigma, n\), and what is asked (mean or total, interval). 2. Check \(n\ge30\) or a normal population. 3. Mean: \(\mu_{\bar x} = \mu\), \(\sigma_{\bar x} = \sigma/\sqrt n\) (with the correction if needed); total: \(n\mu\), \(\sigma\sqrt n\). 4. Standardise: \(z = \frac{a - \mu_{\bar x}}{\sigma_{\bar x}}\). 5. Read \(\Phi(z)\) from the table and combine the areas. 6. State the answer in words (or × number of samples).</p>
+<p><b>CLT in computer science</b>: averaged benchmark and response times (load testing, latency SLAs); network traffic as the sum of many independent users; A/B tests and confidence intervals for click rates; Monte Carlo simulation error \(\propto1/\sqrt n\); evaluation of ML models (mean accuracy over a test set); noise in signals as a sum of many small errors.</p>
+</div>
+
+<div class="khata"><h4>Copy into your khata · t, χ², F</h4>
+<p><b>t</b>: \(T = \dfrac{\bar X - \mu}{S/\sqrt n}\sim t_{n-1}\) (normal population). Symmetric bell about 0, fatter tails than Z, variance \(\frac{v}{v-2}\) (\(v&gt;2\)), \(t_v\to Z\) as \(v\to\infty\). Use: small-sample tests and intervals for means.</p>
+<p><b>χ²</b>: \(Z_1^2 + \cdots + Z_v^2\sim\chi^2_v\); \(\dfrac{(n-1)S^2}{\sigma^2}\sim\chi^2_{n-1}\). Values ≥ 0, skewed right, mean \(v\), variance \(2v\). Use: goodness of fit, independence, a variance.</p>
+<p><b>F</b>: \(F = \dfrac{\chi^2_{v_1}/v_1}{\chi^2_{v_2}/v_2}\sim F(v_1,v_2)\); \(F = \dfrac{S_1^2/\sigma_1^2}{S_2^2/\sigma_2^2}\sim F(n_1 - 1, n_2 - 1)\). Values ≥ 0, skewed right. \(F_{1-\alpha}(v_1,v_2) = \dfrac1{F_\alpha(v_2,v_1)}\). Use: ANOVA, comparing two variances.</p>
+<p><b>Tables</b>: \(t_{\alpha,v}\), \(\chi^2_{\alpha,v}\), \(F_\alpha(v_1,v_2)\) all have area α to the <b>right</b>. Two-tailed t test at level α: use \(t_{\alpha/2,v}\).</p>
+<p><b>Normal Q-Q plot</b>: sort \(x_{(1)}\le\cdots\le x_{(n)}\); \(f_i = \frac{i-0.5}n\); \(z_i\) with \(\Phi(z_i) = f_i\); plot \(x_{(i)}\) against \(z_i\). Straight line ⇒ normal (intercept ≈ \(\mu\), slope ≈ \(\sigma\)); bow ⇒ skew; S ⇒ tails too heavy/light. Quantile plot: \(x_{(i)}\) against \(f_i\).</p>
+</div>
+
+<h2>Type A · Parameter and statistic</h2>
+<div class="write"><h4>What to write</h4><p>A two-column table (describes, value, symbols, use) and one example in a sentence: "the mean GPA of all students, \(\mu\), is a parameter; the mean GPA of 40 sampled students, \(\bar x = 2.8\), is a statistic."</p></div>
+<div id="w-param"></div>
+
+<h2>Type B · Stratified sampling</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li>Stratified takes some units from <b>every</b> stratum. Cluster sampling takes <b>all</b> units of some groups. Do not mix them.</li>
+<li>Strata are homogeneous inside and different from each other. Give the proportional-allocation formula and numbers.</li></ul></div>
+
+<h2>Type C · The central limit theorem</h2>
+<div class="write"><h4>What to write</h4><p>The statement with its conditions (any population, finite \(\sigma\), large \(n\)) and the formula for \(Z\). The algorithm as numbered steps. Three or four CS applications, one line each. A small sketch: skewed population, then a bell for \(\bar x\).</p></div>
+<div id="w-clt"></div>
+
+<h2>Type D · Probability for a sample mean</h2>
+<div class="recipe"><h4>Recipe</h4><ol>
+<li>Write \(\mu_{\bar x} = \mu\) and \(\sigma_{\bar x} = \sigma/\sqrt n\) (with \(\sqrt{\frac{N-n}{N-1}}\) if without replacement from a small \(N\)).</li>
+<li>Standardise with \(\sigma_{\bar x}\), not \(\sigma\): \(z = \frac{\bar x - \mu}{\sigma/\sqrt n}\).</li>
+<li>Read the table. "How many samples" = number of samples × probability.</li></ol></div>
+<div class="trap"><h4>Traps</h4><ul>
+<li>One item ⇒ use \(\sigma\). Mean of \(n\) items ⇒ use \(\sigma/\sqrt n\).</li>
+<li>The CLT makes \(\bar X\) normal, not the data.</li></ul></div>
+<div id="w-bearings"></div>
+<div id="w-jet"></div>
+
+<h2>Type E · t, χ², F and their tables</h2>
+<div class="recipe"><h4>Recipe</h4><ol>
+<li>Name the distribution and its d.f. first: one-sample t \(n - 1\), pooled t \(n_1 + n_2 - 2\), χ² \((r-1)(c-1)\) or \(k - 1\), F \((k - 1, N - k)\).</li>
+<li>t: two-tailed test at α ⇒ column "two-tails α" (= one-tail α/2). One-tailed ⇒ column "one-tail α".</li>
+<li>χ², F: always the right tail, column α.</li></ol></div>
+
+<h2>Mandatory practice</h2>
+<div id="m-paramstat"></div>
+<div id="m-strat"></div>
+<div id="m-df"></div>
+<div id="m-bulb16"></div>
+<div id="m-fpc"></div>
+<div id="m-tv"></div>
+<div id="m-tread"></div>
+<div id="m-chiread"></div>
+<div id="m-Fread"></div>
+<div id="m-qq"></div>
+
+<h2>Extra practice (optional)</h2>
+<div id="o-se"></div>
+<div id="o-sum"></div>
+
+<h2>From the textbook (Walpole, Chapter 8)</h2>
+<p>Walpole's statement of the CLT (Theorem 8.2): if \(\bar X\) is the mean of a random sample of size \(n\) from a population with mean \(\mu\) and finite variance \(\sigma^2\), then the limiting distribution of \(Z = \frac{\bar X - \mu}{\sigma/\sqrt n}\) as \(n\to\infty\) is the standard normal. The approximation is generally good for \(n\ge30\) unless the population is very skewed; for a normal population it is exact for every \(n\). The bulb card (Example 8.4) and the picture-tube card (Example 8.6) above are Walpole examples too.</p>
+<div id="tb-shuttle"></div>
+<div id="tb-chibatt"></div>
+<div id="tb-yield"></div>
+<div id="tb-817"></div>
+<div id="tb-825"></div>
+
+<h2>One-minute summary</h2>
+<ul>
+<li>Parameter (\(\mu,\sigma,P\)): population, fixed, unknown. Statistic (\(\bar x, s, \hat p\)): sample, varies. Stratified: split into homogeneous strata, random sample from every stratum, \(n_h = nN_h/N\).</li>
+<li>\(E(\bar X) = \mu\), s.e. \(= \sigma/\sqrt n\), times \(\sqrt{(N-n)/(N-1)}\) without replacement. \(\bar X_1 - \bar X_2\): variance \(\sigma_1^2/n_1 + \sigma_2^2/n_2\).</li>
+<li>CLT: any population, \(n\ge30\) ⇒ \(\frac{\bar X - \mu}{\sigma/\sqrt n}\approx N(0,1)\). Algorithm: s.e., standardise, table. CS: benchmarks, latency, A/B tests, Monte Carlo, ML evaluation.</li>
+<li>t (\(n - 1\) d.f.): σ unknown, small n, fatter tails. χ² = sum of \(v\) squared Z's, \((n-1)s^2/\sigma^2\). F = ratio of two χ²/d.f., \(s_1^2/s_2^2\). All tables: area α to the right.</li>
+<li>d.f. = values free to vary. \(t_{0.025,13} = 2.160\), \(t_{0.05,11} = 1.796\), \(\chi^2_{0.05,4} = 9.488\), \(\chi^2_{0.05,1} = 3.841\), \(F_{0.05}(2,9) = 4.26\).</li>
+<li>Normal Q-Q plot: sorted data against \(z_i\), \(\Phi(z_i) = (i - 0.5)/n\); straight ⇒ normal. Ball bearings (2016-17): s.e. 0.008; 237, 2, 34 samples.</li>
+</ul>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/stat.js"></script>
+<script>
+// exact distribution of the mean of n rolls of a loaded die
+const die = [0.40, 0.25, 0.15, 0.10, 0.06, 0.04];
+function meanDist(n) { let d = [1]; for (let k = 0; k < n; k++) { const e = new Array(d.length + 5).fill(0); d.forEach((p, i) => die.forEach((q, j) => { e[i + j] += p * q; })); d = e; } return d.map((p, s) => [(s + n) / n, p]); }
+for (const [sel, n] of [['#f-c1', 1], ['#f-c2', 2], ['#f-c10', 10]]) {
+  const d = meanDist(n), top = Math.max(...d.map(v => v[1])), bw = 0.8 / n;
+  plot(sel, { x: [0.5, 6.5], y: [0, top * 1.1], xt: [1, 2, 3, 4, 5, 6], yt: [], xlab: 'x̄', w: 250, h: 150 }, (X, Y) =>
+    d.map(([x, p]) => `<rect class="cell" x="${X(x - bw / 2)}" y="${Y(p)}" width="${X(bw) - X(0)}" height="${Y(0) - Y(p)}"/>`).join('') +
+    `<line class="s-red dash" x1="${X(2.29)}" y1="${Y(0)}" x2="${X(2.29)}" y2="${Y(top * 1.1)}"/>`);
+}
+curve('#f-z', { w: 260, h: 140, tails: 1.96, red: true, area: ['0.025', '0.025'] });
+curve('#f-t3', { w: 260, h: 140, dist: 't', df: 3, tails: 1.96, red: true, area: ['0.072', '0.072'] });
+curve('#f-chi', { dist: 'chi2', df: 4, tails: 9.488, red: true, area: '0.05', marks: [[9.488, '9.488']] });
+curve('#f-F', { dist: 'F', df: [2, 9], x: [0, 7], tails: 4.26, red: true, area: '0.05', marks: [[4.26, '4.26']] });
+const H = [63, 63, 64, 65, 66, 69, 69, 70, 70, 71], Zq = [-1.64, -1.04, -0.67, -0.39, -0.13, 0.13, 0.39, 0.67, 1.04, 1.64];
+scatter('#f-qq', { pts: H.map((x, i) => [Zq[i], x]), line: [67, 3.127], x: [-2, 2], y: [60, 74], xt: [-2, -1, 0, 1, 2], yt: [60, 62, 64, 66, 68, 70, 72, 74], xlab: 'normal quantile z', ylab: 'sorted height (in)', w: 440, h: 300 });
+
+worked('#w-param', { id: 'w-param', src: 'TF 2022-23 Q7(a)(i) · part of 10 marks',
+  q: String.raw`Differentiate between a statistic and a parameter.`,
+  steps: [
+    String.raw`A <b>parameter</b> is a numerical characteristic of the whole population, e.g. the population mean \(\mu\), variance \(\sigma^2\), proportion \(P\). It is a fixed constant, usually unknown.`,
+    String.raw`A <b>statistic</b> is a numerical value computed from the sample observations only, e.g. \(\bar x\), \(s^2\), \(\hat p\). It varies from sample to sample, so it is a random variable with a sampling distribution. It is used to estimate or test the parameter.`,
+    String.raw`Example: the mean GPA of all students of a college, \(\mu\), is a parameter; the mean GPA of 40 randomly chosen students, \(\bar x = 2.8\), is a statistic that estimates \(\mu\).`,
+  ] });
+
+worked('#w-clt', { id: 'w-clt', src: 'TF 2023-24 Q6(b) · 10 marks',
+  q: String.raw`What do you mean by the central limit theorem in statistics? Write an algorithm to solve problems involving the central limit theorem. Discuss its applications in computer science.`,
+  steps: [
+    String.raw`<b>Statement.</b> If \(\bar X\) is the mean of a random sample of size \(n\) taken from a population (of any shape) with mean \(\mu\) and finite variance \(\sigma^2\), then the limiting form of the distribution of \(Z = \frac{\bar X - \mu}{\sigma/\sqrt n}\) as \(n\to\infty\) is the standard normal \(N(0,1)\). In practice \(n\ge30\) is enough; if the population is normal the result is exact for every \(n\). Meaning: averages of many independent values behave normally, with mean \(\mu\) and s.e. \(\sigma/\sqrt n\).`,
+    String.raw`<b>Algorithm.</b> Input \(\mu, \sigma, n\), the bounds \(a, b\), and whether the question is about the mean or the total.<br>1. Check \(n\ge30\) (or a normal population); else the CLT cannot be used.<br>2. If about the mean: \(\mu_T = \mu\), \(\sigma_T = \sigma/\sqrt n\) (× \(\sqrt{(N-n)/(N-1)}\) if sampling without replacement from a finite \(N\)). If about the total: \(\mu_T = n\mu\), \(\sigma_T = \sigma\sqrt n\).<br>3. \(z_a = (a - \mu_T)/\sigma_T\), \(z_b = (b - \mu_T)/\sigma_T\).<br>4. \(P(a&lt;T&lt;b) = \Phi(z_b) - \Phi(z_a)\) from the normal table (or one tail).<br>5. Output the probability (× number of samples if a count is asked).`,
+    String.raw`<b>Applications in CS.</b> (i) Performance testing: the mean of many timed runs of a program is normal, giving error bars for benchmarks. (ii) Networks: total traffic from many independent users is approximately normal, used to size bandwidth and buffers. (iii) A/B testing of web features: z-tests and confidence intervals for mean click or conversion rates. (iv) Monte Carlo simulation and randomized algorithms: the estimate's error shrinks like \(1/\sqrt n\). (v) Machine learning: mean accuracy over a large test set has a normal confidence interval.`,
+  ] });
+
+worked('#w-bearings', { id: 'w-bearings', src: 'TF 2016-17 (MATH 245) Q7(c) · 15 marks',
+  q: String.raw`The masses of 1500 ball bearings are normally distributed with mean 22.40 g and standard deviation 0.048 g. If 300 random samples of size 36 are drawn from this population, find the expected mean and standard deviation of the sampling distribution of means if sampling is done (a) with replacement, (b) without replacement. How many of the random samples would have their means (i) between 22.39 and 22.41 g, (ii) greater than 22.42 g, (iii) less than 22.38 g or more than 22.41 g?`,
+  ans: { num: 237, tol: 0.005 }, fmt: 'answer to (i), number of samples',
+  steps: [
+    String.raw`(a) With replacement: \(\mu_{\bar x} = \mu = \boxed{22.40\text{ g}}\), \(\sigma_{\bar x} = \frac{0.048}{\sqrt{36}} = \boxed{0.008\text{ g}}\).<br>(b) Without replacement: \(\mu_{\bar x} = 22.40\) g, \(\sigma_{\bar x} = 0.008\sqrt{\frac{1500-36}{1500-1}} = 0.008(0.9883) = \boxed{0.0079\text{ g}}\).`,
+    String.raw`(i) (with replacement) \(z = \frac{22.39 - 22.40}{0.008} = -1.25\), \(\frac{22.41 - 22.40}{0.008} = 1.25\). \(P = 0.8944 - 0.1056 = 0.7888\). Number \(= 300(0.7888) = 236.6\approx\boxed{237}\).` + curve(null, { mu: 22.40, sd: 0.008, shade: [22.39, 22.41], area: '0.7888', xt: [22.376, 22.384, 22.392, 22.4, 22.408, 22.416, 22.424], xlab: 'x̄ (g)' }),
+    String.raw`(ii) \(z = \frac{22.42 - 22.40}{0.008} = 2.5\). \(P = 1 - 0.9938 = 0.0062\). Number \(= 300(0.0062) = 1.86\approx\boxed{2}\).`,
+    String.raw`(iii) \(P(\bar X&lt;22.38) = \Phi(-2.5) = 0.0062\); \(P(\bar X&gt;22.41) = 1 - \Phi(1.25) = 0.1056\). Total \(0.1118\); number \(= 300(0.1118) = 33.5\approx\boxed{34}\).` + curve(null, { mu: 22.40, sd: 0.008, shade: [[null, 22.38], [22.41, null]], area: ['0.0062', '0.1056'], xt: [22.376, 22.384, 22.392, 22.4, 22.408, 22.416, 22.424], xlab: 'x̄ (g)' }),
+    String.raw`(Without replacement, s.e. 0.0079: about 238, 2 and 33 samples.)`,
+  ] });
+
+worked('#w-jet', { id: 'w-jet', src: 'Slide exercise 7 (normal distribution lecture)',
+  q: String.raw`The effective life of a jet-engine component is approximately normal with mean 5000 hours and s.d. 40 hours. An improved process raises the mean to 5050 hours and lowers the s.d. to 30 hours. A sample of \(n_1 = 16\) is taken from the old process and \(n_2 = 25\) from the improved one, independently. What is the probability that \(\bar x_2 - \bar x_1\) is at least 25 hours?`,
+  ans: { num: 0.9838, tol: 0.003 }, fmt: '4 decimals',
+  steps: [
+    String.raw`\(\bar X_2 - \bar X_1\) is normal with mean \(5050 - 5000 = 50\) and variance \(\frac{30^2}{25} + \frac{40^2}{16} = 36 + 100 = 136\); s.e. \(= \sqrt{136} = 11.66\).`,
+    String.raw`\(z = \frac{25 - 50}{11.66} = -2.14\). \(P(\bar X_2 - \bar X_1\ge25) = 1 - \Phi(-2.14) = 1 - 0.0162 = \boxed{0.9838}\).` + curve(null, { mu: 50, sd: 11.66, shade: [25, null], area: '0.9838', xlab: 'hours' }),
+  ] });
+
+solve('#m-paramstat', { id: 'm-paramstat', must: true, src: 'TF 2022-23 Q7(a)(i) · part of 10 marks',
+  q: String.raw`Differentiate between a statistic and a parameter, with an example of each. (Write it without looking, then compare with the worked example above.)`,
+  steps: [String.raw`Table: parameter = population, fixed, unknown, \(\mu,\sigma^2,P\); statistic = sample, varies, a random variable, \(\bar x, s^2, \hat p\), used to estimate the parameter. Example: average income of all households in a city (\(\mu\)) vs average income of 200 sampled households (\(\bar x\)).`] });
+
+solve('#m-strat', { id: 'm-strat', must: true, src: 'TF 2023-24 Q6(c), first part',
+  q: String.raw`Explain, with an example, stratified random sampling.`,
+  steps: [
+    String.raw`<b>Definition.</b> The population of \(N\) units is divided into non-overlapping subgroups (strata) that are homogeneous within and different between, e.g. by age, level or region. A simple random sample is drawn independently from each stratum, usually in proportion to its size: \(n_h = n\frac{N_h}N\). The stratum results are combined.`,
+    String.raw`<b>Example.</b> A department has 1000 students: 400 in level 1, 300 in level 2, 200 in level 3, 100 in level 4. For a sample of 50: \(50\times\frac{400}{1000} = 20\), then 15, 10 and 5 students, each chosen at random within its level.`,
+    String.raw`<b>Why.</b> Every stratum is represented; the estimate has a smaller standard error than a simple random sample of the same size when strata differ.`,
+  ] });
+
+solve('#m-df', { id: 'm-df', must: true, src: 'TF 2023-24 Q7(a), d.f. part',
+  q: String.raw`Write a short note on degrees of freedom. What are the degrees of freedom of (i) a one-sample t-test with 12 observations, (ii) the pooled t-test with samples of 8 and 7, (iii) a χ² test on a 3 × 3 contingency table?`,
+  ans: { num: 11 }, fmt: 'answer to (i)',
+  steps: [
+    String.raw`Degrees of freedom: the number of observations that can vary freely after the restrictions placed on them. Each parameter estimated from the data (each linear restriction) removes one. Example: 5 values with a fixed mean: 4 can be chosen freely, the 5th is forced, so 4 d.f. That is why \(s^2 = \frac{\sum(x - \bar x)^2}{n - 1}\).`,
+    String.raw`(i) \(n - 1 = \boxed{11}\). (ii) \(n_1 + n_2 - 2 = \boxed{13}\). (iii) \((3-1)(3-1) = \boxed{4}\).`,
+  ] });
+
+solve('#m-bulb16', { id: 'm-bulb16', must: true, src: 'Walpole Example 8.4 (bulbs of TF 2023-24 Q4(a))',
+  q: String.raw`Bulb lifetimes are normal with mean 800 hours and s.d. 40 hours. Find the probability that (i) one bulb lasts less than 775 hours, (ii) the mean of a random sample of 16 bulbs is less than 775 hours.`,
+  ans: { num: 0.0062 }, fmt: 'answer to (ii), 4 decimals',
+  steps: [
+    String.raw`(i) One bulb: \(z = \frac{775 - 800}{40} = -0.63\) (−0.625); \(\Phi(-0.63) = \boxed{0.2643}\).`,
+    String.raw`(ii) s.e. \(= \frac{40}{\sqrt{16}} = 10\). \(z = \frac{775 - 800}{10} = -2.5\); \(\Phi(-2.5) = \boxed{0.0062}\). A mean is far less variable than a single value.` + curve(null, { mu: 800, sd: 10, shade: [null, 775], area: '0.0062', xlab: 'x̄ (hours)' }),
+  ] });
+
+solve('#m-fpc', { id: 'm-fpc', must: true, src: 'Practice (finite population correction)',
+  q: String.raw`A population of \(N = 500\) units has \(\sigma = 10\). A sample of \(n = 36\) is drawn without replacement. Find the standard error of \(\bar X\) with and without the finite population correction. Is the correction needed?`,
+  ans: { num: 1.607, tol: 0.002 }, fmt: 'corrected s.e.',
+  steps: [
+    String.raw`Without: \(\frac{10}{\sqrt{36}} = 1.667\). With: \(1.667\sqrt{\frac{500 - 36}{500 - 1}} = 1.667(0.9643) = \boxed{1.607}\).`,
+    String.raw`\(n/N = 7.2\% &gt; 5\%\), so yes, use the correction.`,
+  ] });
+
+solve('#m-tv', { id: 'm-tv', must: true, src: 'Walpole Example 8.6',
+  q: String.raw`Tubes from maker A have mean life 6.5 years, s.d. 0.9; from maker B mean 6.0, s.d. 0.8. Find the probability that a random sample of 36 tubes from A has a mean life at least 1 year more than the mean of a random sample of 49 tubes from B.`,
+  ans: { num: 0.0040, tol: 0.01 }, fmt: '4 decimals',
+  steps: [
+    String.raw`\(\bar X_A - \bar X_B\): mean \(0.5\), s.e. \(\sqrt{\frac{0.81}{36} + \frac{0.64}{49}} = \sqrt{0.0225 + 0.01306} = 0.1886\). Both \(n\ge30\), so the CLT applies.`,
+    String.raw`\(z = \frac{1 - 0.5}{0.1886} = 2.65\). \(P = 1 - \Phi(2.65) = 1 - 0.9960 = \boxed{0.0040}\).` + curve(null, { mu: 0.5, sd: 0.1886, shade: [1, null], area: '0.0040', xlab: 'years' }),
+  ] });
+
+solve('#m-tread', { id: 'm-tread', must: true, src: 'Practice (the t table given with the course)',
+  q: String.raw`From the t table, read: (i) the two-tailed 5% critical value for 13 d.f. (23-24 Q7(c)); (ii) the one-tailed 5% value for 11 d.f. (22-23 Q7(c)); (iii) the two-tailed 5% value for 9 d.f. (2021-22 Q8(a)); (iv) the one-tailed 5% value for 19 d.f. (2020-21 Q8(b)). Which column of the table did you use each time?`,
+  ans: { num: 2.160, tol: 0.001 }, fmt: 'answer to (i)',
+  steps: [
+    String.raw`(i) two-tails 0.05 = one-tail 0.025 (column \(t_{.975}\)), row 13: \(\boxed{2.160}\).`,
+    String.raw`(ii) one-tail 0.05 (column \(t_{.95}\)), row 11: \(\boxed{1.796}\). (iii) two-tails 0.05, row 9: \(\boxed{2.262}\). (iv) one-tail 0.05, row 19: \(\boxed{1.729}\).` + curve(null, { dist: 't', df: 13, tails: 2.16, red: true, area: ['0.025', '0.025'], marks: [[2.16, '2.160']] }),
+  ] });
+
+solve('#m-chiread', { id: 'm-chiread', must: true, src: 'Practice (χ² table of the 2024-25 paper)',
+  q: String.raw`From the χ² table read \(\chi^2_{0.05}\) for 1, 4 and 5 d.f., and \(\chi^2_{0.01}\) for 1 d.f. Why does a χ² test use only the right tail?`,
+  ans: { num: 9.488, tol: 0.001 }, fmt: 'χ² 0.05 with 4 d.f.',
+  steps: [
+    String.raw`\(\chi^2_{0.05,1} = 3.841\), \(\chi^2_{0.05,4} = \boxed{9.488}\), \(\chi^2_{0.05,5} = 11.070\), \(\chi^2_{0.01,1} = 6.635\).` + curve(null, { dist: 'chi2', df: 4, tails: 9.488, red: true, area: '0.05', marks: [[9.488, '9.488']] }),
+    String.raw`χ² adds up squared differences between observed and expected counts. Small values mean good agreement; only a large χ² is evidence against \(H_0\). So the critical region is the right tail.`,
+  ] });
+
+solve('#m-Fread', { id: 'm-Fread', must: true, src: 'Practice (F table given with the course)',
+  q: String.raw`From the 5% F table read \(F_{0.05}(2,9)\), \(F_{0.05}(3,12)\) and \(F_{0.05}(4,12)\) (the numerator d.f. come first). Then find the lower-tail point \(F_{0.95}(9,2)\).`,
+  ans: { num: 4.26, tol: 0.002 }, fmt: 'F 0.05 (2, 9)',
+  steps: [
+    String.raw`Column = numerator d.f., row = denominator d.f.: \(F_{0.05}(2,9) = \boxed{4.26}\) (23-24 Q8(b)), \(F_{0.05}(3,12) = 3.49\), \(F_{0.05}(4,12) = 3.26\) (22-23 Q8(c)).` + curve(null, { dist: 'F', df: [2, 9], x: [0, 7], tails: 4.26, red: true, area: '0.05', marks: [[4.26, '4.26']] }),
+    String.raw`\(F_{0.95}(9,2) = \frac1{F_{0.05}(2,9)} = \frac1{4.26} = \boxed{0.235}\).`,
+  ] });
+
+solve('#m-qq', { id: 'm-qq', must: true, src: 'Practice (data of TF 2021-22 (MATH 245) Q8(a))',
+  q: String.raw`Heights (inches) of 10 people: 63, 63, 64, 65, 66, 69, 69, 70, 70, 71. Construct a normal quantile-quantile plot and comment on whether a normal population (needed for the t-test) is reasonable.`,
+  steps: [
+    String.raw`Sort (already sorted). \(f_i = \frac{i - 0.5}{10}\) = 0.05, 0.15, …, 0.95. Normal quantiles \(z_i\) with \(\Phi(z_i) = f_i\): −1.64, −1.04, −0.67, −0.39, −0.13, 0.13, 0.39, 0.67, 1.04, 1.64.` + tbl([['i', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], ['\\(x_{(i)}\\)', '63', '63', '64', '65', '66', '69', '69', '70', '70', '71'], ['\\(f_i\\)', '.05', '.15', '.25', '.35', '.45', '.55', '.65', '.75', '.85', '.95'], ['\\(z_i\\)', '−1.64', '−1.04', '−0.67', '−0.39', '−0.13', '0.13', '0.39', '0.67', '1.04', '1.64']]),
+    String.raw`Plot the points \((z_i, x_{(i)})\) and a reference line \(x = \bar x + sz = 67 + 3.13z\) (\(\bar x = 67\), \(s = 3.13\)). It is the figure in idea 12.`,
+    String.raw`Comment: the points lie close to a straight line, so a normal population is reasonable. The ends bend slightly towards the centre (short tails), which is normal wobble for 10 points. The intercept ≈ 67 estimates \(\mu\), the slope ≈ 3.1 estimates \(\sigma\).`,
+  ] });
+
+solve('#o-se', { id: 'o-se', must: false, src: 'Practice (standard error)',
+  q: String.raw`\(\mu = 50\), \(\sigma = 12\), \(n = 36\). Find \(P(\bar X&gt;53)\). How large must \(n\) be for the s.e. to be 2 when \(\sigma = 10\)?`,
+  ans: { num: 0.0668 }, fmt: 'P, 4 decimals',
+  steps: [String.raw`s.e. \(= 12/6 = 2\); \(z = 1.5\); \(P = 1 - 0.9332 = \boxed{0.0668}\).` + curve(null, { mu: 50, sd: 2, shade: [53, null], area: '0.0668' }), String.raw`\(10/\sqrt n = 2\) ⇒ \(n = \boxed{25}\).`] });
+
+solve('#o-sum', { id: 'o-sum', must: false, src: 'Practice (CLT for a total)',
+  q: String.raw`The loaded die of idea 5 (\(\mu = 2.29\), \(\sigma = 1.43\)) is rolled 36 times. Approximately what is the probability that the total is more than 90?`,
+  ans: { num: 0.1894, tol: 0.01 }, fmt: '4 decimals',
+  steps: [String.raw`Total: mean \(36(2.29) = 82.44\), s.d. \(1.43\sqrt{36} = 8.58\). \(z = \frac{90 - 82.44}{8.58} = 0.88\). \(P = 1 - 0.8106 = \boxed{0.1894}\) (with the continuity correction, 90.5: \(z = 0.94\), 0.1736).` + curve(null, { mu: 82.44, sd: 8.58, shade: [90, null], area: '0.19' })] });
+
+solve('#tb-shuttle', { id: 'tb-shuttle', must: false, src: 'Walpole Example 8.5',
+  q: String.raw`A shuttle bus trip takes on average 28 minutes with s.d. 5 minutes. In a week the bus made 40 trips. What is the probability that the average trip time was more than 30 minutes? Times are measured to the nearest minute.`,
+  ans: { num: 0.0008, tol: 0.05 },
+  steps: [String.raw`\(n = 40\) ⇒ CLT: \(\bar X\approx N\!\left(28, \frac{5}{\sqrt{40}}\right)\), s.e. \(= 0.7906\). Nearest minute ⇒ "more than 30" means \(\bar x\ge30.5\).`,
+    String.raw`\(z = \frac{30.5 - 28}{0.7906} = 3.16\); \(P(Z\ge3.16) = 0.5 - 0.4992 = \boxed{0.0008}\).<br>Note: the printed solution says "µ = 28 and σ = 3" but then uses 5; σ is 5.` + curve(null, { mu: 28, sd: 0.7906, shade: [30.5, null], area: '0.0008', xt: [26, 27, 28, 29, 30.5] })] });
+
+solve('#tb-chibatt', { id: 'tb-chibatt', must: false, src: 'Walpole Example 8.7',
+  q: String.raw`Car batteries are guaranteed to last 3 years on average with s.d. 1 year. Five batteries last 1.9, 2.4, 3.0, 3.5 and 4.2 years. Should the maker still believe \(\sigma = 1\)? Assume normal lifetimes.`,
+  ans: { num: 3.26, tol: 0.003 }, fmt: 'χ² value',
+  steps: [String.raw`\(\sum x = 15\), \(\sum x^2 = 48.26\): \(s^2 = \frac{5(48.26) - 15^2}{5(4)} = 0.815\).`,
+    String.raw`\(\chi^2 = \frac{(n-1)s^2}{\sigma^2} = \frac{4(0.815)}{1} = \boxed{3.26}\) with 4 d.f. 95% of \(\chi^2_4\) values lie between \(\chi^2_{0.975} = 0.484\) and \(\chi^2_{0.025} = 11.143\). 3.26 is inside, so \(\sigma = 1\) is still believable.` + curve(null, { dist: 'chi2', df: 4, shade: [[null, 0.484], [11.143, null]], red: true, marks: [[3.26, 'χ² = 3.26']] })] });
+
+solve('#tb-yield', { id: 'tb-yield', must: false, src: 'Walpole Example 8.11',
+  q: String.raw`An engineer claims the mean yield of a batch process is 500 g/ml. He samples 25 batches and is satisfied if \(t\) falls between \(-t_{0.05}\) and \(t_{0.05}\). A sample gives \(\bar x = 518\), \(s = 40\). What should he conclude? Assume normal yields.`,
+  ans: { num: 2.25 }, fmt: 't value',
+  steps: [String.raw`24 d.f.: \(t_{0.05} = 1.711\). \(t = \frac{518 - 500}{40/\sqrt{25}} = \frac{18}{8} = \boxed{2.25}\), above 1.711.`,
+    String.raw`\(P(T\ge2.25)\approx0.02\): unlikely if \(\mu = 500\). He should conclude the process yields more than he claimed.` + curve(null, { dist: 't', df: 24, tails: 1.711, area: ['0.05', '0.05'], marks: [[2.25, 't = 2.25']] })] });
+
+solve('#tb-817', { id: 'tb-817', must: false, src: 'Walpole Ex 8.17',
+  q: String.raw`All samples of size 16 are drawn from a normal population with mean 50 and s.d. 5. What is the probability that \(\bar X\) falls between \(\mu_{\bar X} - 1.9\sigma_{\bar X}\) and \(\mu_{\bar X} - 0.4\sigma_{\bar X}\)?`,
+  ans: { num: 0.3159, tol: 0.003 },
+  steps: [String.raw`Standardised, the interval is \(-1.9&lt;Z&lt;-0.4\) (the 50, 5 and 16 do not matter). \(A(1.9) - A(0.4) = 0.4713 - 0.1554 = \boxed{0.3159}\).` + curve(null, { shade: [-1.9, -0.4], area: '0.3159' })] });
+
+solve('#tb-825', { id: 'tb-825', must: false, src: 'Walpole Ex 8.25',
+  q: String.raw`A bread-making machine lasts on average 7 years with s.d. 1 year, normal. For random samples of 9 machines find (a) \(P(6.4&lt;\bar X&lt;7.2)\); (b) the value of \(\bar x\) to the right of which 15% of sample means fall.`,
+  ans: { num: 0.6898, tol: 0.003 }, fmt: 'part (a)',
+  steps: [String.raw`s.e. \(= 1/\sqrt9 = 1/3\). (a) \(z = -1.8\) and \(0.6\): \(0.4641 + 0.2257 = \boxed{0.6898}\).` + curve(null, { mu: 7, sd: 1/3, shade: [6.4, 7.2], area: '0.6898', xt: [6.4, 7, 7.2, 7.5] }),
+    String.raw`(b) 15% to the right ⇒ \(z = 1.04\); \(\bar x = 7 + 1.04/3 = 7.35\) years.`] });
+</script>
+</body>
+</html>

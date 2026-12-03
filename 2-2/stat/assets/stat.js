@@ -242,5 +242,68 @@ function tree(t, { dx = 140, dy = 40 } = {}) {
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto" role="img" aria-label="tree diagram">${g}</svg>`;
 }
 
+// ---------- distribution curve with shaded areas ----------
+// curve(sel, {dist: 'normal'|'t'|'chi2'|'F'|'exp'|'unif', mu, sd (normal), a, b (unif), df (t, chi2), df: [v1, v2] (F), beta (exp mean),
+//   shade: [a, b] or [[a, b], ...] (null = open end), tails: c (|x| > c for normal/t, x > c for chi2/F),
+//   red: true (critical region colour), area: 'text' or ['text', ...] (one per shaded piece),
+//   marks: [[x, 'label'], ...] (dashed line, e.g. the calculated z), x: [lo, hi], xt: [ticks], xlab, w, h})
+// Normal with mu, sd: ticks at mu ± kσ with a z row under them. Returns the SVG string;
+// pass sel = null to use it inside card steps, or a selector to fill a figure.
+const lgam = x => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgam(1 - x);
+  x -= 1; let a = c[0]; const t = x + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a); };
+const DENS = {
+  normal: (x, o) => Math.exp(-(((x - o.mu) / o.sd) ** 2) / 2) / (o.sd * Math.sqrt(2 * Math.PI)),
+  t: (x, { df: v }) => Math.exp(lgam((v + 1) / 2) - lgam(v / 2) - 0.5 * Math.log(v * Math.PI) - (v + 1) / 2 * Math.log(1 + x * x / v)),
+  chi2: (x, { df: k }) => x <= 0 ? 0 : Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - k / 2 * Math.LN2 - lgam(k / 2)),
+  unif: (x, { a, b }) => x >= a && x <= b ? 1 / (b - a) : 0,
+  exp: (x, { beta }) => x < 0 ? 0 : Math.exp(-x / beta) / beta,
+  F: (x, { df: [a, b] }) => x <= 0 ? 0 : Math.exp(lgam((a + b) / 2) - lgam(a / 2) - lgam(b / 2) + a / 2 * Math.log(a / b) + (a / 2 - 1) * Math.log(x) - (a + b) / 2 * Math.log(1 + a * x / b)),
+};
+function curve(sel, o) {
+  o = { dist: 'normal', mu: 0, sd: 1, w: 520, h: 200, ...o };
+  const pdf = x => DENS[o.dist](x, o), sym = o.dist === 'normal' || o.dist === 't', std = o.dist !== 'normal' || (o.mu === 0 && o.sd === 1);
+  const pieces = o.tails != null ? (sym ? [[null, -o.tails], [o.tails, null]] : [[o.tails, null]]) : o.shade ? (Array.isArray(o.shade[0]) ? o.shade : [o.shade]) : [];
+  let [lo, hi] = o.x || (o.dist === 'normal' ? [o.mu - 3.6 * o.sd, o.mu + 3.6 * o.sd] : o.dist === 't' ? [-4.2, 4.2]
+    : o.dist === 'unif' ? [o.a - (o.b - o.a) / 4, o.b + (o.b - o.a) / 4] : o.dist === 'exp' ? [0, 5 * o.beta] : o.dist === 'chi2' ? [0, Math.max(o.df + 4.5 * Math.sqrt(2 * o.df), 8)] : [0, 5.5]);
+  if (!sym && !o.x) for (const v of [...pieces.flat(), ...(o.marks || []).map(m => m[0])]) if (v != null && v > hi * 0.85 && v < hi * 2) hi = v * 1.2;
+  const W = o.w, H = o.h, l = 16, r = 16, t = 26, b = std ? 30 : 46;
+  const N = 480, xs = Array.from({ length: N + 1 }, (_, i) => lo + (hi - lo) * i / N);
+  const ys = xs.map(pdf), body = Math.max(...xs.filter(x => x >= lo + (hi - lo) * 0.03).map(pdf)), top = Math.min(Math.max(...ys.filter(isFinite)), 2.5 * body) * 1.08;
+  const X = v => l + (v - lo) / (hi - lo) * (W - l - r), Y = v => H - b - Math.min(v, top) / top * (H - t - b);
+  const fmt = v => String(+(+v).toFixed(4)).replace('-', '−');
+  let g = '';
+  pieces.forEach(([a, bb], i) => {
+    const a0 = Math.max(a ?? lo, lo), b0 = Math.min(bb ?? hi, hi); if (b0 <= a0) return;
+    const seg = xs.filter(x => x > a0 && x < b0), pts = [a0, ...seg, b0].map(x => `${X(x).toFixed(1)},${Y(pdf(x)).toFixed(1)}`);
+    g += `<polygon points="${X(a0).toFixed(1)},${Y(0)} ${pts.join(' ')} ${X(b0).toFixed(1)},${Y(0)}" style="fill:var(--${o.red ? 'red' : 'accent'});opacity:.32"/>`;
+    for (const v of [a, bb]) if (v != null && v > lo && v < hi) g += `<line class="${o.red ? 's-red' : 's-acc'}" x1="${X(v)}" y1="${Y(0)}" x2="${X(v)}" y2="${Y(pdf(v))}"/>`;
+    const txt = Array.isArray(o.area) ? o.area[i] : i === 0 ? o.area : null;
+    if (txt) {
+      const cx = (a == null ? Math.max(lo, b0 - (hi - lo) * 0.09) : bb == null ? Math.min(hi, a0 + (hi - lo) * 0.09) : (a0 + b0) / 2), hpx = Y(0) - Y(pdf(cx));
+      const ty = hpx > 46 ? Y(pdf(cx) / 2) + 4 : Y(pdf(cx)) - 8;
+      g += `<text class="big ${o.red ? 'red' : 'acc'}" x="${Math.min(Math.max(X(cx), l + 26), W - r - 26)}" y="${ty}" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${txt}</text>`;
+    }
+  });
+  g += `<polyline class="s-fg" style="stroke-width:1.8" points="${xs.map((x, i) => `${X(x).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' ')}"/>`;
+  g += `<line class="s-fg" x1="${l}" y1="${Y(0)}" x2="${W - r}" y2="${Y(0)}"/>`;
+  const xt = o.xt || (o.dist === 'normal' ? [-3, -2, -1, 0, 1, 2, 3].map(k => o.mu + k * o.sd) : o.dist === 't' ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : o.dist === 'exp' ? [0, 1, 2, 3, 4, 5].map(k => k * o.beta) : o.dist === 'unif' ? [0, 1, 2, 3, 4].map(k => o.a + k * (o.b - o.a) / 4) : ticks(0, Math.floor(hi), hi > 24 ? 10 : hi > 12 ? 4 : hi > 6 ? 2 : 1));
+  for (const v of xt) if (v >= lo && v <= hi) {
+    g += `<line class="s-fg" x1="${X(v)}" y1="${Y(0)}" x2="${X(v)}" y2="${Y(0) + 4}"/><text class="lbl" x="${X(v)}" y="${Y(0) + 16}" text-anchor="middle">${fmt(v)}</text>`;
+    if (!std) g += `<text class="lbl" x="${X(v)}" y="${Y(0) + 32}" text-anchor="middle" style="fill:var(--accent)">${fmt(((v - o.mu) / o.sd).toFixed(2))}</text>`;
+  }
+  if (!std) g += `<text class="lbl" x="${l}" y="${Y(0) + 32}" style="fill:var(--accent)">z</text>`;
+  if (o.xlab) g += `<text class="lbl" x="${W - r}" y="${Y(0) - 6}" text-anchor="end">${o.xlab}</text>`;
+  for (const [v, s] of o.marks || []) {
+    const xv = X(Math.min(Math.max(v, lo), hi)), out = v < lo || v > hi;
+    g += `<line class="s-red dash" x1="${xv}" y1="${Y(0)}" x2="${xv}" y2="${t - 4}"/><text class="red big" x="${xv}" y="${t - 10}" text-anchor="${xv > W - 90 ? 'end' : xv < 90 ? 'start' : 'middle'}">${out ? (v < lo ? '← ' : '') + s + (v > hi ? ' →' : '') : s}</text>`;
+  }
+  const label = { normal: std ? 'standard normal curve' : `normal curve, mean ${o.mu}, s.d. ${o.sd}`, t: `t curve, ${o.df} d.f.`, exp: `exponential curve, mean ${o.beta}`, unif: `uniform density on [${o.a}, ${o.b}]`, chi2: `chi-square curve, ${o.df} d.f.`, F: `F curve, (${o.df}) d.f.` }[o.dist];
+  const svg = `<svg class="curve" viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto;display:block;margin:.6em auto" role="img" aria-label="${label}">${g}</svg>`;
+  if (sel) host(sel).innerHTML = svg;
+  return svg;
+}
+
 const ROOT = new URL('..', document.currentScript.src).href;
 document.addEventListener('DOMContentLoaded', () => { tex(); paintToc(); });
