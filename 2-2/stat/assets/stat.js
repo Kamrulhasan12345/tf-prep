@@ -223,6 +223,24 @@ function stemleaf(sel, { rows, key, head }) {
   g += `<text class="lbl" x="10" y="${H - 8}">${key}</text>`;
   host(sel).innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="stem-and-leaf plot">${g}</svg>`;
 }
+// tree diagram, drawn the way it goes on the exam script. Returns an SVG string (use in card steps or innerHTML).
+// t = {kids: [{e: 'A', p: '0.45', kids: [...]}, ...]}; a leaf may carry end: 'P(A∩V′) = 0.1575' and hl: true (red path).
+function tree(t, { dx = 140, dy = 40 } = {}) {
+  let leaf = 0, depth = 0, g = '';
+  const lay = (n, lvl) => { n.x = 14 + lvl * dx; depth = Math.max(depth, lvl); if (n.kids) { n.kids.forEach(k => lay(k, lvl + 1)); n.y = (n.kids[0].y + n.kids.at(-1).y) / 2; } else n.y = 22 + dy * leaf++; };
+  lay(t, 0);
+  const endX = 14 + depth * dx + 46;
+  const draw = n => (n.kids || []).forEach(k => {
+    const x0 = n === t ? n.x : n.x + 34, cls = k.hl ? 's-red' : 's-fg';
+    g += `<line class="${cls}" x1="${x0}" y1="${n.y}" x2="${k.x - 4}" y2="${k.y}"/><text class="lbl" x="${(x0 + k.x) / 2 - 4}" y="${(n.y + k.y) / 2 + (k.y > n.y + 1 ? 12 : -5)}" text-anchor="end" style="fill:var(--accent)">${k.p}</text><text class="big${k.hl ? ' red' : ''}" x="${k.x}" y="${k.y + 5}">${k.e}</text>`;
+    if (k.end) g += `<text class="${k.hl ? 'big red' : 'lbl'}" x="${endX}" y="${k.y + 4}">${k.end}</text>`;
+    draw(k);
+  });
+  t.y ??= 22; draw(t);
+  g = `<circle cx="${t.x}" cy="${t.y}" r="3" style="fill:var(--fg)"/>` + g;
+  const W = endX + 200, H = 10 + dy * leaf;
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto" role="img" aria-label="tree diagram">${g}</svg>`;
+}
 
 const ROOT = new URL('..', document.currentScript.src).href;
 document.addEventListener('DOMContentLoaded', () => { tex(); paintToc(); });

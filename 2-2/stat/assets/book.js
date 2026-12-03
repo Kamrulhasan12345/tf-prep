@@ -11,11 +11,12 @@ const BOOK = {
       ["ch/01-data-sampling-tables-and-graphs.html", "Data, sampling, tables and graphs", "descriptive"],
       ["ch/02-mean-median-mode-s-d.html", "Mean, median, mode, s.d., variance, CV", "descriptive"],
       ["ch/03-moments-skewness-kurtosis.html", "Moments, skewness, kurtosis", "descriptive"] ] },
-    { title: "Part II \u00b7 Probability", soon: true, chapters: [
+    { title: "Part II \u00b7 Probability", chapters: [
       ["ch/04-events-counting-odds-laws-of.html", "Events, counting, odds, laws of probability", "probability"],
       ["ch/05-conditional-probability-total-probability-bayes.html", "Conditional probability, total probability, Bayes", "probability"] ] },
-    { title: "Part III \u00b7 Random variables", soon: true, chapters: [
-      ["ch/06-pmf-pdf-cdf.html", "PMF, PDF, CDF: find k, find probabilities", "random vars"],
+    { title: "Part III \u00b7 Random variables", chapters: [
+      ["ch/06-pmf-pdf-cdf.html", "PMF, PDF, CDF: find k, find probabilities", "random vars"] ] },
+    { title: "Part III \u00b7 Random variables (coming)", soon: true, chapters: [
       ["ch/07-joint-marginal-conditional-independence.html", "Joint, marginal, conditional, independence", "random vars"],
       ["ch/08-expectation-variance-covariance-chebyshev.html", "Expectation, variance, covariance, Chebyshev", "random vars"] ] },
     { title: "Part IV \u00b7 Named distributions", soon: true, chapters: [

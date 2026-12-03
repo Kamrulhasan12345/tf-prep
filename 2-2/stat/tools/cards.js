@@ -10,9 +10,9 @@ function cardsOf(file) {
   const out = [], el = new Proxy({}, { get: () => () => el, set: () => true });
   const stub = { solve: (s, c) => out.push({ ...c, kind: 'solve' }), worked: (s, c) => out.push({ ...c, kind: 'worked' }) };
   const tbl = rows => '<table>' + rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</table>';
-  const names = ['solve', 'worked', '$', 'document', 'tex', 'tbl', 'table', 'buildTable', 'plot', 'hist', 'ogive', 'scatter', 'boxplot', 'stemleaf', 'stepper'];
+  const names = ['solve', 'worked', '$', 'document', 'tex', 'tbl', 'table', 'buildTable', 'plot', 'hist', 'ogive', 'scatter', 'boxplot', 'stemleaf', 'stepper', 'tree'];
   const nop = () => {};
-  try { new Function(...names, js)(stub.solve, stub.worked, () => el, el, nop, tbl, nop, nop, nop, nop, nop, nop, nop, nop, nop); }
+  try { new Function(...names, js)(stub.solve, stub.worked, () => el, el, nop, tbl, nop, nop, nop, nop, nop, nop, nop, nop, nop, () => ''); }
   catch (e) { console.error('ERR', file, e.message); }
   return out.map(c => ({ ...c, file }));
 }
