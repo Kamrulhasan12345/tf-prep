@@ -29,6 +29,10 @@ const BOOK = {
       ["ch/14-one-way-and-two-way.html", "One-way and two-way ANOVA", "inference"] ] },
     { title: "Part VI \u00b7 Relationships", soon: true, chapters: [
       ["ch/15-correlation-rank-correlation-regression-r.html", "Correlation, rank correlation, regression, R squared", "regression"] ] },
+    { title: "Extra \u00b7 Information theory (not on the TF)", chapters: [
+      ["ch/x1-logs-convexity-jensen.html", "Logs, convexity, Jensen", "extra"],
+      ["ch/x2-information-entropy-cross-entropy.html", "Information, entropy, cross-entropy", "extra"],
+      ["ch/x3-kl-divergence.html", "KL divergence", "extra"] ] },
   ],
 };
 const $ = s => document.querySelector(s);

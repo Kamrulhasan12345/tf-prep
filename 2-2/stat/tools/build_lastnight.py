@@ -3,7 +3,7 @@
 import re, glob, os
 os.chdir(os.path.join(os.path.dirname(__file__), '..'))
 out = []
-for f in sorted(glob.glob('ch/[0-9]*.html')):
+for f in sorted(glob.glob('ch/[0-9]*.html')):  # numbered chapters only: the ch/x* extras are not on the TF
     s = open(f).read()
     m = re.search(r'<h2[^>]*>One-minute summary</h2>(.*?)(?=<h2|</main>)', s, re.S)
     t = re.search(r'<h1>(.*?)</h1>', s).group(1)

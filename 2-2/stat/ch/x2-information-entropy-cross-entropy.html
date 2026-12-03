@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Information, entropy, cross-entropy · MATH 243</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">MATH 243</a> · Extra · Information theory (not on the TF)</div>
+<h1>Information, entropy, cross-entropy</h1>
+<p class="trap"><b>Not in the MATH 243 syllabus. Skip it for the TF.</b> This extra part is for machine learning and your own work. You need <a href="x1-logs-convexity-jensen.html">Chapter x1</a> (logs, Jensen) and Chapters 5–7 (conditional probability, joint and marginal distributions).</p>
+<p class="lede">How much news is in a weather forecast? It depends on where you live. A forecast of rain in a desert is shocking; in Sylhet in July it is hardly news. This chapter turns "how surprised" into a number, averages it into entropy, and then asks what it costs to use the wrong probabilities. That cost is cross-entropy, the loss function behind almost every classifier you will train.</p>
+<p class="key"><b>What you will be able to do.</b> (A) Compute information content and entropy in bits or nats. (B) Explain entropy as average surprise, as the number of yes/no questions, and as the shortest average code length. (C) Prove \(0\le H\le\log|\mathcal X|\). (D) Joint and conditional entropy, the chain rule, mutual information from a joint table. (E) Cross-entropy. (F) Differential entropy of a uniform, exponential and Gaussian.<br>Sources: Ross §9.3–9.4; MacKay §2.4–2.5 and §8.1; Goodfellow §3.13.<br>Mandatory: 10 cards. Worked: 5.</p>
+
+<h2>The idea, one step at a time</h2>
+<p>Story: two weather forecasters. One works in a desert where it rains on 1 day in 64. The other works in Sylhet in July, where it rains on 9 days in 10. Each morning each announces "rain" or "dry". Which announcements carry news?</p>
+
+<h3>1. Surprise: rare events tell you more</h3>
+<p>Desert, "rain": probability \(\frac1{64}\). That is the 1-in-64 guessing game of Chapter x1: 6 halvings, so <b>6 bits</b> of news. Desert, "dry": probability \(\frac{63}{64}\); \(\log_2\frac{64}{63} = 0.0227\) bits. Almost nothing; you expected it. The <b class="term">information content</b> (Shannon information, self-information, surprise) of an outcome \(x\) is
+\[h(x) = \log_2\frac1{p(x)}\ \text{bits}.\]
+Sylhet in July: "rain" \(= \log_2\frac1{0.9} = 0.152\) bits; "dry" \(= \log_2 10 = 3.32\) bits.</p>
+
+<h3>2. Why a logarithm and not something else</h3>
+<p>Ross §9.3 asks for four reasonable rules for a surprise function \(S(p)\): a sure thing is no surprise, \(S(1) = 0\); rarer means more surprising (\(S\) decreasing); \(S\) is continuous; and for two <b>independent</b> events the surprises add, \(S(pq) = S(p) + S(q)\). Probabilities multiply but surprises add: only a logarithm turns products into sums. Ross proves \(S(p) = -C\log_2 p\); choosing \(C = 1\) is choosing the unit (bits).</p>
+
+<h3>3. Entropy: the average surprise</h3>
+<p>Average the surprise over a long run of days, weighting each outcome by how often it happens. That average is the <b class="term">entropy</b>:
+\[H(X) = \sum_x p(x)\log_2\frac1{p(x)} = -\sum_x p(x)\log_2p(x) = E[h(X)].\]</p>
+<div class="tbl"><table>
+<tr><th>Place</th><th>P(rain)</th><th>H (bits per forecast)</th><th>meaning</th></tr>
+<tr><td>Desert</td><td>1/64</td><td>\(\frac1{64}(6) + \frac{63}{64}(0.0227) = 0.116\)</td><td>forecast almost useless to hear</td></tr>
+<tr><td>Sylhet, July</td><td>0.9</td><td>\(0.9(0.152) + 0.1(3.32) = 0.469\)</td><td>some news</td></tr>
+<tr><td>A 50-50 month</td><td>0.5</td><td>\(1\)</td><td>the most news one yes/no can carry</td></tr>
+</table></div>
+<p>Three readings of the same number (Ross: "three slightly different points of view"): the <b>average surprise</b> when you learn \(X\); the <b>uncertainty</b> about \(X\) before you learn it; the <b>information</b> gained when you learn it.</p>
+
+<h3>4. Entropy = the number of yes/no questions</h3>
+<p>Story (Ross Example 4a): a horse race with four horses. They win with probabilities \(\frac12, \frac14, \frac18, \frac18\). To learn the winner, ask "Was it horse 1?" (half the time you are done after 1 question). If not, "Horse 2?" (done after 2). If not, "Horse 3?" (3 questions settle 3 vs 4). Average number of questions: \(\frac12(1) + \frac14(2) + \frac18(3) + \frac18(3) = 1.75\). Entropy: \(\frac12(1) + \frac14(2) + \frac18(3) + \frac18(3) = 1.75\) bits. Same number, because each question was a fair 50-50 split. Asking the "uniform" way (two questions always) costs 2.</p>
+<figure><div class="figrow"><div><div class="figlabel">The question tree for the horse race = the code 0, 10, 110, 111</div><div id="f-tree"></div></div></div>
+<figcaption>Each fork is one question ("Was it horse 1?", ...), and each branch has probability ½. Write 0 for "yes" and 1 for "no", and the path to each horse is its code word. Its length is \(\log_2\frac1{p}\): 1, 2, 3, 3. Rare horses get long code words.</figcaption></figure>
+
+<h3>5. Entropy = the shortest average code</h3>
+<p>Ross §9.4, the <b class="term">noiseless coding theorem</b>: for any binary code in which no code word is the start of another (a prefix code), the average length \(L = \sum p_in_i\) satisfies \(L\ge H(X)\). And there is always a code with \(L&lt;H(X) + 1\) (take \(n_i = \lceil\log_2\frac1{p_i}\rceil\)). The code lengths are possible exactly when \(\sum_i2^{-n_i}\le1\) (Kraft's inequality, Ross Lemma 4.1). So entropy is the price, in bits per symbol, of describing \(X\) with the best possible code.</p>
+
+<h3>6. The binary entropy curve</h3>
+<p>For a single yes/no with \(P(\text{yes}) = p\): \(H_2(p) = p\log_2\frac1p + (1-p)\log_2\frac1{1-p}\). It is 0 at \(p = 0\) and \(p = 1\) (no uncertainty), and largest, 1 bit, at \(p = \frac12\). Its slope is \(H_2'(p) = \log_2\frac{1-p}{p}\), zero only at \(p = \frac12\).</p>
+<figure><div class="figrow"><div><div class="figlabel">Binary entropy \(H_2(p)\) in bits (Goodfellow Fig 3.5 draws it in nats; the top is then ln 2 = 0.693)</div><div id="f-h2"></div></div></div>
+<figcaption>The desert (0.116), Sylhet in July (0.469) and the 50-50 month (1) all sit on this one curve. It is concave and symmetric: \(H_2(p) = H_2(1-p)\).</figcaption></figure>
+
+<h3>7. The limits: \(0\le H\le\log|\mathcal X|\)</h3>
+<p>Each term \(p\log\frac1p\ge0\), so \(H\ge0\), with 0 only when one outcome is certain. At the other end, with \(|\mathcal X|\) outcomes the most uncertain case is "all equally likely", and then \(H = \log|\mathcal X|\) (a fair die: \(\log_26 = 2.585\) bits). Proof: Jensen, worked example below (MacKay Ex 2.25).</p>
+
+<h3>8. Revealing in stages (decomposability)</h3>
+<p>MacKay §2.5: \(x\in\{0,1,2\}\) with probabilities \(\frac12,\frac14,\frac14\). Learn it in two steps: first "is it 0?" (a fair coin: 1 bit); then, only half the time, "1 or 2?" (1 bit). So \(H = 1 + \frac12(1) = 1.5\) bits, the same as \(\frac12\log2 + \frac14\log4 + \frac14\log4 = 1.5\). The general rule: \(H(p) = H_2(p_1) + (1-p_1)\,H\!\left(\frac{p_2}{1-p_1},\dots,\frac{p_n}{1-p_1}\right)\).</p>
+
+<h3>9. Two variables: joint and conditional entropy</h3>
+<p>Story: weather \(X\) (rain or dry) and whether your neighbour carries an umbrella \(Y\). Joint table (Chapter 7):</p>
+<div class="tbl"><table>
+<tr><th>\(p(x,y)\)</th><th>umbrella</th><th>no umbrella</th><th>\(p(x)\)</th></tr>
+<tr><td>rain</td><td>0.25</td><td>0.05</td><td>0.3</td></tr>
+<tr><td>dry</td><td>0.15</td><td>0.55</td><td>0.7</td></tr>
+<tr><td>\(p(y)\)</td><td>0.4</td><td>0.6</td><td>1</td></tr>
+</table></div>
+<p><b class="term">Joint entropy</b> \(H(X,Y)\): the entropy of the pair, \(\sum p(x,y)\log\frac1{p(x,y)} = 1.601\) bits. <b class="term">Conditional entropy</b> \(H(X\mid Y)\): the uncertainty left about the weather once you have seen the umbrella, averaged over what you might see. See an umbrella: \(P(\text{rain}\mid\text{umbrella}) = \frac{0.25}{0.4} = 0.625\), so \(H(X\mid\text{umbrella}) = H_2(0.625) = 0.954\). See none: \(P(\text{rain}\mid\text{none}) = \frac{0.05}{0.6}\), \(H = 0.414\). Average: \(H(X\mid Y) = 0.4(0.954) + 0.6(0.414) = 0.630\) bits.</p>
+<p>Notice: \(H(X) = H_2(0.3) = 0.881\). Seeing an umbrella <i>raised</i> the uncertainty (0.954 &gt; 0.881): an unlikely-looking day became a coin toss. But <b>on average</b> looking helps: 0.630 &lt; 0.881. MacKay Ex 8.2: data never increase uncertainty on average.</p>
+
+<h3>10. Chain rule and mutual information</h3>
+<p>Learning the pair = learning \(X\), then learning \(Y\) given \(X\): \(H(X,Y) = H(X) + H(Y\mid X) = H(Y) + H(X\mid Y)\). Check: \(0.971 + 0.630 = 1.601\) ✓. The <b class="term">mutual information</b> is how much the umbrella tells you about the weather:
+\[I(X;Y) = H(X) - H(X\mid Y) = 0.881 - 0.630 = 0.251\text{ bits}.\]
+It is symmetric (\(= H(Y) - H(Y\mid X)\)), it is \(\ge0\), and it is 0 exactly when \(X\) and \(Y\) are independent (Chapter x3 proves this as a KL divergence).</p>
+<figure><div class="figrow"><div><div class="figlabel">MacKay Fig 8.1 for the umbrella table (lengths in bits)</div><div id="f-bars"></div></div></div>
+<figcaption>The long bar is \(H(X,Y)\). \(H(X)\) and \(H(Y)\) overlap in the middle: the overlap is \(I(X;Y)\). The parts that stick out are \(H(Y\mid X)\) and \(H(X\mid Y)\). MacKay warns against drawing this as a Venn diagram with three circles; with two variables the bars are safe.</figcaption></figure>
+
+<h3>11. Cross-entropy: paying for the wrong code</h3>
+<p>Back to the horse race, truth \(p = (\frac12,\frac14,\frac18,\frac18)\). A bookmaker who believes all horses are equal, \(q = (\frac14,\frac14,\frac14,\frac14)\), builds a code with \(\log_2\frac1q = 2\) bits for every horse. Used on the real races it costs \(\sum p\log_2\frac1q = 2\) bits per race, not 1.75. The <b class="term">cross-entropy</b>
+\[H(p,q) = \sum_x p(x)\log\frac1{q(x)} = -E_{p}[\log q(X)]\]
+is the average code length when the truth is \(p\) but the code was built for \(q\). Always \(H(p,q)\ge H(p)\), with equality only when \(q = p\). The extra, \(H(p,q) - H(p)\), is the KL divergence of Chapter x3.</p>
+<p>Machine learning reading: \(p\) is the true label (all probability on the correct class), \(q\) is the model's softmax output. Then \(H(p,q) = -\ln q(\text{correct class})\): the <b class="term">cross-entropy loss</b>. A model that gives the right class probability 0.7 pays \(-\ln0.7 = 0.357\) nats.</p>
+
+<h3>12. Continuous variables: differential entropy</h3>
+<p>For a density \(f\) the same formula with an integral is the <b class="term">differential entropy</b> \(h(X) = -\int f(x)\ln f(x)\,dx\). A warning: it is not "the number of questions" any more (pinning down a real number exactly needs infinitely many). It can be <b>negative</b>: uniform on \([0,a]\) has \(h = \ln a\), negative when \(a&lt;1\). A Gaussian \(N(\mu,\sigma^2)\) has \(h = \frac12\ln(2\pi e\sigma^2)\): 1.419 nats for \(\sigma = 1\), negative once \(\sigma&lt;0.242\). Only differences of differential entropies (like KL) keep a clean meaning. Goodfellow: "some of the properties from the discrete case are lost".</p>
+
+<div class="khata"><h4>Copy into your khata · information and entropy</h4>
+<p><b>Information content</b> of outcome \(x\): \(h(x) = \log_2\dfrac1{p(x)}\) bits (\(\ln\) ⇒ nats). Independent \(x, y\): \(h(x,y) = h(x) + h(y)\).</p>
+<p><b>Entropy:</b> \(H(X) = \sum_xp(x)\log\dfrac1{p(x)} = -\sum_xp(x)\log p(x) = E[h(X)]\), with \(0\log0 = 0\).</p>
+<p><b>Binary entropy:</b> \(H_2(p) = -p\log_2p - (1-p)\log_2(1-p)\); max 1 bit at \(p = \frac12\); \(H_2'(p) = \log_2\frac{1-p}p\).</p>
+<p><b>Bounds:</b> \(0\le H(X)\le\log|\mathcal X|\). \(H = 0\) \(\Leftrightarrow\) one \(p(x) = 1\). \(H = \log|\mathcal X|\) \(\Leftrightarrow\) uniform.</p>
+<p><b>Coding</b> (Ross §9.4): any prefix code has \(L = \sum p_in_i\ge H(X)\); some code has \(L&lt;H(X) + 1\); lengths possible \(\Leftrightarrow\) \(\sum2^{-n_i}\le1\).</p>
+<p><b>Decomposability:</b> \(H(p_1,\dots,p_n) = H_2(p_1) + (1-p_1)H\!\left(\frac{p_2}{1-p_1},\dots,\frac{p_n}{1-p_1}\right)\).</p>
+</div>
+
+<div class="khata"><h4>Copy into your khata · two variables</h4>
+<p><b>Joint:</b> \(H(X,Y) = \sum_{x,y}p(x,y)\log\dfrac1{p(x,y)}\). Independent \(\Leftrightarrow\) \(H(X,Y) = H(X) + H(Y)\).</p>
+<p><b>Conditional:</b> \(H(X\mid y) = \sum_xp(x\mid y)\log\dfrac1{p(x\mid y)}\); \(H(X\mid Y) = \sum_yp(y)H(X\mid y) = \sum_{x,y}p(x,y)\log\dfrac1{p(x\mid y)}\).</p>
+<p><b>Chain rule</b> (proof: \(\log\frac1{p(x,y)} = \log\frac1{p(x)} + \log\frac1{p(y\mid x)}\), then take \(E\)):</p>
+\[H(X,Y) = H(X) + H(Y\mid X) = H(Y) + H(X\mid Y).\]
+<p><b>Mutual information:</b> \(I(X;Y) = H(X) - H(X\mid Y) = H(Y) - H(Y\mid X) = H(X) + H(Y) - H(X,Y)\). \(I\ge0\), \(I = 0\) \(\Leftrightarrow\) independent. So \(H(X\mid Y)\le H(X)\) (a single \(H(X\mid y)\) may exceed \(H(X)\)).</p>
+</div>
+
+<div class="khata"><h4>Copy into your khata · cross-entropy and differential entropy</h4>
+<p><b>Cross-entropy:</b> \(H(p,q) = \sum_xp(x)\log\dfrac1{q(x)} = -E_p[\log q(X)]\) = average length of a code built for \(q\) used on data from \(p\). \(H(p,q)\ge H(p)\), equality \(\Leftrightarrow\) \(q = p\). \(H(p,q)\ne H(q,p)\) in general.</p>
+<p><b>Classification loss:</b> one-hot label \(p\), prediction \(q\): \(H(p,q) = -\ln q(\text{true class})\); for a batch, average over examples.</p>
+<p><b>Differential entropy:</b> \(h(X) = -\int f(x)\ln f(x)\,dx\). Uniform\([0,a]\): \(\ln a\). Exponential (mean \(\beta\)): \(1 + \ln\beta\). \(N(\mu,\sigma^2)\): \(\frac12\ln(2\pi e\sigma^2)\). Can be negative.</p>
+<p><b>Gaussian derivation:</b> \(-\ln f(x) = \ln(\sigma\sqrt{2\pi}) + \dfrac{(x-\mu)^2}{2\sigma^2}\). Take \(E\), using \(E[(X-\mu)^2] = \sigma^2\):</p>
+\[h = \ln(\sigma\sqrt{2\pi}) + \frac{\sigma^2}{2\sigma^2} = \frac12\ln(2\pi\sigma^2) + \frac12\ln e = \frac12\ln(2\pi e\sigma^2).\]
+</div>
+
+<h2>How to compute</h2>
+<div class="recipe"><h4>Recipe: entropies from a joint table</h4><ol>
+<li>Write the joint table with row and column totals (the marginals).</li>
+<li>\(H(X,Y)\): \(\sum p\log_2\frac1p\) over all cells (skip zeros). \(H(X)\), \(H(Y)\): same over the margins.</li>
+<li>\(H(Y\mid X) = H(X,Y) - H(X)\) and \(H(X\mid Y) = H(X,Y) - H(Y)\) (chain rule; quicker than conditioning row by row).</li>
+<li>\(I(X;Y) = H(X) + H(Y) - H(X,Y)\). Check it is \(\ge0\) and \(\le\min(H(X),H(Y))\).</li></ol></div>
+<div class="trap"><h4>Traps</h4><ul>
+<li>Mixing \(\log_2\) and \(\ln\) in one sum. With a calculator: \(\log_2x = \ln x/0.6931\).</li>
+<li>\(H(X\mid Y)\) is an average over \(y\) of \(H(X\mid y)\). Do not compute the entropy of a table of conditional probabilities without the \(p(y)\) weights.</li>
+<li>Cross-entropy order: \(H(p,q)\) averages over the <b>truth</b> \(p\) and takes logs of the <b>model</b> \(q\).</li>
+<li>A negative differential entropy is not an error.</li></ul></div>
+
+<h2>Worked examples</h2>
+<div id="w-horse"></div>
+<div id="w-max"></div>
+<div id="w-86"></div>
+<div id="w-gauss"></div>
+<div id="w-ce"></div>
+
+<h2>Mandatory practice</h2>
+<div id="m-dice"></div>
+<div id="m-914"></div>
+<div id="m-915"></div>
+<div id="m-229"></div>
+<div id="m-228"></div>
+<div id="m-213"></div>
+<div id="m-81"></div>
+<div id="m-umb"></div>
+<div id="m-batch"></div>
+<div id="m-hexp"></div>
+
+<h2>One-minute summary</h2>
+<ul>
+<li>Surprise \(h(x) = \log_2\frac1{p(x)}\); entropy \(H = E[h(X)] = -\sum p\log p\) = average surprise = number of yes/no questions = shortest average code (\(H\le L&lt;H+1\)).</li>
+<li>\(0\le H\le\log|\mathcal X|\), max for uniform (Jensen with \(u = 1/p(X)\)). \(H_2(p)\) peaks at 1 bit at \(p = \frac12\).</li>
+<li>Chain rule \(H(X,Y) = H(X) + H(Y\mid X)\). \(I(X;Y) = H(X) - H(X\mid Y) = H(X) + H(Y) - H(X,Y)\ge0\).</li>
+<li>Cross-entropy \(H(p,q) = -E_p\log q\ge H(p)\): cost of the wrong code; with one-hot labels it is \(-\ln q(\text{true class})\).</li>
+<li>Differential entropy: Gaussian \(\frac12\ln(2\pi e\sigma^2)\), uniform \(\ln a\), exponential \(1 + \ln\beta\); can be negative.</li>
+</ul>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/stat.js"></script>
+<script>
+document.querySelector('#f-tree').innerHTML = tree({ kids: [
+  { e: 'H1', p: '½', end: 'code 0 · 1 question' },
+  { e: 'no', p: '½', kids: [
+    { e: 'H2', p: '½', end: 'code 10 · 2 questions' },
+    { e: 'no', p: '½', kids: [
+      { e: 'H3', p: '½', end: 'code 110 · 3 questions' },
+      { e: 'H4', p: '½', end: 'code 111 · 3 questions' }] }] }] }, { dx: 110, dy: 38 });
+
+const H2 = p => p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
+plot('#f-h2', { x: [0, 1], y: [0, 1.05], xt: [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1], yt: [0, 0.25, 0.5, 0.75, 1], xlab: 'p = P(rain)', ylab: 'H₂(p), bits', w: 520, h: 280 }, (X, Y) => {
+  const c = Array.from({ length: 301 }, (_, i) => i / 300).map(p => `${X(p).toFixed(1)},${Y(H2(p)).toFixed(1)}`).join(' ');
+  const dot = (p, t, dx = 8, anc = 'start') => `<circle cx="${X(p)}" cy="${Y(H2(p))}" r="4" style="fill:var(--red)"/><text class="lbl" x="${X(p) + dx}" y="${Y(H2(p)) - 6}" text-anchor="${anc}">${t}</text>`;
+  return `<polyline class="s-acc" points="${c}"/>` + dot(1 / 64, 'desert 0.116') + dot(0.9, 'Sylhet July 0.469', -8, 'end') + dot(0.5, '50-50: 1 bit');
+});
+
+(() => { // MacKay Fig 8.1 bars, umbrella table
+  const HX = 0.881, HY = 0.971, HXY = 1.601, I = HX + HY - HXY, k = 300, x0 = 20;
+  const bar = (y, a, w, cls, t) => `<rect x="${x0 + a * k}" y="${y}" width="${w * k}" height="22" rx="3" style="fill:var(--${cls});opacity:.28;stroke:var(--${cls})"/><text class="lbl" x="${x0 + (a + w / 2) * k}" y="${y + 15}" text-anchor="middle" style="fill:var(--fg)">${t}</text>`;
+  document.querySelector('#f-bars').innerHTML = `<svg viewBox="0 0 540 132" width="540" role="img" aria-label="entropy bars">
+    ${bar(4, 0, HXY, 'fg', 'H(X,Y) = 1.601')}${bar(36, 0, HX, 'accent', 'H(X) = 0.881')}${bar(68, HX - I, HY, 'red', 'H(Y) = 0.971')}
+    ${bar(100, 0, HX - I, 'accent', 'H(X|Y) 0.630')}${bar(100, HX - I, I, 'green', 'I 0.251')}${bar(100, HX, HXY - HX, 'red', 'H(Y|X) 0.720')}</svg>`;
+})();
+
+worked('#w-horse', { id: 'w-horse', src: 'Ross Example 4a (§9.4)',
+  q: String.raw`\(X\) takes values \(x_1,\dots,x_4\) with \(p(x_1) = \frac12\), \(p(x_2) = \frac14\), \(p(x_3) = p(x_4) = \frac18\). Find \(H(X)\). Compare the expected length of the code \(x_1\to00, x_2\to01, x_3\to10, x_4\to11\) with that of \(x_1\to0, x_2\to10, x_3\to110, x_4\to111\). Can any code do better?`,
+  ans: { num: 1.75 }, fmt: 'H(X) in bits',
+  steps: [
+    String.raw`\(H(X) = \frac12\log_22 + \frac14\log_24 + \frac18\log_28 + \frac18\log_28 = \frac12 + \frac24 + \frac38 + \frac38 = \boxed{1.75\text{ bits}}\).`,
+    String.raw`Code 1: every word has 2 bits ⇒ \(L = 2\). Code 2: \(L = \frac12(1) + \frac14(2) + \frac18(3) + \frac18(3) = 1.75\).`,
+    String.raw`Noiseless coding theorem: every prefix code has \(L\ge H(X) = 1.75\). Code 2 reaches the bound, so no code does better. (Kraft check: \(2^{-1} + 2^{-2} + 2^{-3} + 2^{-3} = 1\le1\).)`,
+  ] });
+
+worked('#w-max', { id: 'w-max', src: 'MacKay Ex 2.25 (= Ross Problem 9.13)',
+  q: String.raw`Prove that \(H(X)\le\log|\mathcal X|\), with equality iff \(p(x) = \frac1{|\mathcal X|}\) for all \(x\). What is \(H\) in the equality case?`,
+  steps: [
+    String.raw`Choose the random variable \(U = \frac1{p(X)}\) and the function \(f(u) = \log u\), which is strictly concave. Then \(H(X) = \sum p(x)\log\frac1{p(x)} = E[\log U]\).`,
+    String.raw`Jensen (concave): \(E[\log U]\le\log E[U]\). From Chapter x1, \(E[U] = E\left[\frac1{p(X)}\right] = \sum_xp(x)\frac1{p(x)} = |\mathcal X|\).`,
+    String.raw`So \(\boxed{H(X)\le\log|\mathcal X|}\). Equality \(\Leftrightarrow\) \(U\) constant \(\Leftrightarrow\) \(p(x)\) the same for every \(x\) \(\Leftrightarrow\) \(p(x) = \frac1{|\mathcal X|}\). Then \(H = \log|\mathcal X|\) (e.g. a fair die: \(\log_26 = 2.585\) bits). \(\blacksquare\)`,
+    String.raw`Note (MacKay): with \(U = p(X)\) and \(f = \log\frac1u\) (convex) Jensen gives \(H\ge\log\frac1{E[p(X)]}\), a true but useless lower bound. Choosing the variable is the whole trick.`,
+  ] });
+
+worked('#w-86', { id: 'w-86', src: 'MacKay Ex 8.6',
+  q: String.raw`A joint ensemble \(XY\) has the joint distribution below (rows \(y\), columns \(x\)). Find \(H(X,Y)\), \(H(X)\), \(H(Y)\), \(H(X\mid y)\) for each \(y\), \(H(X\mid Y)\), \(H(Y\mid X)\) and \(I(X;Y)\).` + tbl([
+    ['\\(y\\backslash x\\)', '1', '2', '3', '4'],
+    ['1', '1/8', '1/16', '1/32', '1/32'], ['2', '1/16', '1/8', '1/32', '1/32'], ['3', '1/16', '1/16', '1/16', '1/16'], ['4', '1/4', '0', '0', '0']]),
+  ans: { num: 0.375 }, fmt: 'I(X;Y) in bits',
+  steps: [
+    String.raw`Margins: \(p(x) = (\frac12, \frac14, \frac18, \frac18)\); \(p(y) = (\frac14, \frac14, \frac14, \frac14)\).`,
+    String.raw`\(H(X,Y)\): cells \(\frac18\) (×2): \(2\cdot\frac18\cdot3\); \(\frac1{16}\) (×6): \(6\cdot\frac1{16}\cdot4\); \(\frac1{32}\) (×4): \(4\cdot\frac1{32}\cdot5\); \(\frac14\): \(\frac14\cdot2\). Total \(= 0.75 + 1.5 + 0.625 + 0.5 = \boxed{3.375 = \tfrac{27}8\text{ bits}}\).`,
+    String.raw`\(H(X) = H(\frac12,\frac14,\frac18,\frac18) = \boxed{1.75}\) (horse race). \(H(Y) = \log_24 = \boxed{2}\).`,
+    String.raw`Rows divided by \(p(y) = \frac14\): \(y = 1, 2\): \((\frac12,\frac14,\frac18,\frac18)\) ⇒ 1.75 each; \(y = 3\): uniform ⇒ 2; \(y = 4\): \((1,0,0,0)\) ⇒ 0. \(H(X\mid Y) = \frac14(1.75 + 1.75 + 2 + 0) = \boxed{1.375}\). (Note \(H(X\mid y{=}3) = 2&gt;H(X)\): MacKay Ex 8.2.)`,
+    String.raw`Chain rule: \(H(Y\mid X) = H(X,Y) - H(X) = 3.375 - 1.75 = \boxed{1.625}\). Check \(H(X\mid Y) = 3.375 - 2 = 1.375\) ✓.`,
+    String.raw`\(I(X;Y) = H(X) - H(X\mid Y) = 1.75 - 1.375 = \boxed{0.375\text{ bits}}\) \(= H(Y) - H(Y\mid X) = 2 - 1.625\) ✓.`,
+  ] });
+
+worked('#w-gauss', { id: 'w-gauss', src: 'Practice (differential entropy; Goodfellow §3.13)',
+  q: String.raw`Derive the differential entropy of \(X\sim N(\mu,\sigma^2)\) in nats. Evaluate it for \(\sigma = 1\) (also in bits) and for \(\sigma = 0.1\). For which \(\sigma\) is it zero?`,
+  ans: { num: 1.4189, tol: 0.001 }, fmt: 'h for σ = 1, nats',
+  steps: [
+    String.raw`\(f(x) = \frac1{\sigma\sqrt{2\pi}}e^{-(x-\mu)^2/2\sigma^2}\) (Chapter 10). \(-\ln f(x) = \ln(\sigma\sqrt{2\pi}) + \frac{(x-\mu)^2}{2\sigma^2}\).`,
+    String.raw`\(h = E[-\ln f(X)] = \ln(\sigma\sqrt{2\pi}) + \frac{E[(X-\mu)^2]}{2\sigma^2} = \frac12\ln(2\pi\sigma^2) + \frac12 = \boxed{\tfrac12\ln(2\pi e\sigma^2)}\). It does not depend on \(\mu\): sliding a curve adds no uncertainty.`,
+    String.raw`\(\sigma = 1\): \(\frac12\ln(2\pi e) = \frac12\ln17.079 = \boxed{1.4189\text{ nats}}\) \(= 1.4189\times1.4427 = 2.047\) bits.`,
+    String.raw`\(\sigma = 0.1\): \(1.4189 + \ln0.1 = 1.4189 - 2.3026 = \boxed{-0.8836\text{ nats}}\). Negative, and that is fine.`,
+    String.raw`Zero when \(2\pi e\sigma^2 = 1\): \(\sigma = \frac1{\sqrt{2\pi e}} = \boxed{0.2420}\).`,
+  ] });
+
+worked('#w-ce', { id: 'w-ce', src: 'Practice (cross-entropy; Goodfellow eq. 3.51)',
+  q: String.raw`(a) The truth is \(p = (\frac12,\frac14,\frac18,\frac18)\) and a code is built for \(q = (\frac14,\frac14,\frac14,\frac14)\). Find \(H(p,q)\) and compare with \(H(p)\). (b) Now the truth is uniform and the code is the one built for \(p\) (lengths 1, 2, 3, 3). Average length? (c) A 3-class classifier outputs \(q = (0.7, 0.2, 0.1)\) for an image whose label is class 1. Find the cross-entropy loss in nats.`,
+  ans: { num: 0.3567, tol: 0.001 }, fmt: 'answer to (c), nats',
+  steps: [
+    String.raw`(a) \(H(p,q) = \sum p\log_2\frac1q = \sum p\cdot2 = \boxed{2\text{ bits}}\). \(H(p) = 1.75\). The wrong code wastes 0.25 bit per symbol.`,
+    String.raw`(b) \(H(q,p) = \frac14(1 + 2 + 3 + 3) = \boxed{2.25\text{ bits}}\) vs \(H(\text{uniform}) = 2\). Also 0.25 wasted here, by coincidence; \(H(p,q)\ne H(q,p)\) (2 vs 2.25).`,
+    String.raw`(c) One-hot \(p = (1,0,0)\): \(H(p,q) = -1\cdot\ln0.7 - 0 - 0 = \boxed{0.3567\text{ nats}}\). Only the probability given to the true class matters.`,
+  ] });
+
+solve('#m-dice', { id: 'm-dice', must: true, src: 'Ross Problem 9.12',
+  q: String.raw`Determine the entropy of the sum obtained when a pair of fair dice is rolled.`,
+  ans: { num: 3.2744, tol: 0.001 }, fmt: 'bits, 4 decimals',
+  steps: [
+    String.raw`Sum \(S\): \(P(S = s) = \frac{6 - |s - 7|}{36}\), i.e. \(\frac1{36},\frac2{36},\dots,\frac6{36},\dots,\frac1{36}\) for \(s = 2,\dots,12\).`,
+    String.raw`Pair equal terms: \(H = 2\left[\frac1{36}\log_236 + \frac2{36}\log_218 + \frac3{36}\log_212 + \frac4{36}\log_29 + \frac5{36}\log_2\frac{36}5\right] + \frac6{36}\log_26\).`,
+    String.raw`\(= 0.2872 + 0.4633 + 0.5975 + 0.7044 + 0.7911 + 0.4308 = \boxed{3.2744\text{ bits}}\). Less than \(\log_211 = 3.459\) because the sum is not uniform.`,
+  ] });
+
+solve('#m-914', { id: 'm-914', must: true, src: 'Ross Problem 9.14',
+  q: String.raw`A pair of fair dice is rolled. Let \(X = 1\) if the sum is 6 and \(X = 0\) otherwise, and let \(Y\) be the value of the first die. Compute (a) \(H(Y)\), (b) \(H_Y(X) = H(X\mid Y)\), (c) \(H(X,Y)\).`,
+  ans: { num: 3.1266, tol: 0.001 }, fmt: 'answer to (c), bits',
+  steps: [
+    String.raw`(a) \(Y\) uniform on 6 values: \(H(Y) = \log_26 = \boxed{2.585\text{ bits}}\).`,
+    String.raw`(b) Given \(Y = y\le5\), sum is 6 iff the second die shows \(6 - y\): \(P(X = 1\mid y) = \frac16\), so \(H(X\mid y) = H_2(\frac16) = \frac16\log_26 + \frac56\log_2\frac65 = 0.6500\). Given \(Y = 6\): sum 6 impossible, \(H = 0\).`,
+    String.raw`\(H(X\mid Y) = \frac56(0.6500) + \frac16(0) = \boxed{0.5417\text{ bits}}\).`,
+    String.raw`(c) Chain rule: \(H(X,Y) = H(Y) + H(X\mid Y) = 2.5850 + 0.5417 = \boxed{3.1266\text{ bits}}\).`,
+  ] });
+
+solve('#m-915', { id: 'm-915', must: true, src: 'Ross Problem 9.15',
+  q: String.raw`A coin having probability \(p = \frac23\) of coming up heads is flipped 6 times. Compute the entropy of the outcome of this experiment.`,
+  ans: { num: 5.5098, tol: 0.001 }, fmt: 'bits',
+  steps: [
+    String.raw`The outcome is the sequence \((X_1,\dots,X_6)\) of independent flips, so entropies add: \(H = 6H_2(\frac23)\).`,
+    String.raw`\(H_2(\frac23) = \frac23\log_2\frac32 + \frac13\log_23 = \frac23(0.585) + \frac13(1.585) = 0.9183\).`,
+    String.raw`\(H = 6(0.9183) = \boxed{5.5098\text{ bits}}\). (Not the entropy of the <i>number</i> of heads, which is smaller.)`,
+  ] });
+
+solve('#m-229', { id: 'm-229', must: true, src: 'MacKay Ex 2.29',
+  q: String.raw`An unbiased coin is flipped until one head is thrown. What is the entropy of \(x\in\{1,2,3,\dots\}\), the number of flips? Repeat for a biased coin with probability \(f\) of heads, and evaluate for \(f = \frac13\).`,
+  ans: { num: 2 }, fmt: 'bits, unbiased coin',
+  steps: [
+    String.raw`Direct: \(P(x) = 2^{-x}\), so \(h(x) = x\) bits and \(H = \sum_xx\,2^{-x} = E[x] = 2\) (mean of a geometric with \(p = \frac12\)). \(\boxed{H = 2\text{ bits}}\).`,
+    String.raw`Decomposition: the first flip is a coin with entropy \(H_2(f)\). With probability \(1 - f\) it is a tail, and then the future looks exactly like the start. So \(H = H_2(f) + (1-f)H\).`,
+    String.raw`⇒ \(H = \dfrac{H_2(f)}{f}\). \(f = \frac12\): \(\frac{1}{1/2} = 2\) ✓. \(f = \frac13\): \(\frac{0.9183}{1/3} = \boxed{2.755\text{ bits}}\).`,
+  ] });
+
+solve('#m-228', { id: 'm-228', must: true, src: 'MacKay Ex 2.28',
+  q: String.raw`\(x\in\{0,1,2,3\}\) is chosen by flipping a bent coin with bias \(f\) to decide between \(\{0,1\}\) and \(\{2,3\}\), then flipping a second coin with bias \(g\) or a third with bias \(h\) respectively. Write the distribution of \(x\), and use decomposability to find \(H(X)\). Evaluate for \(f = \frac12\), \(g = \frac14\), \(h = \frac12\).`,
+  ans: { num: 1.9056, tol: 0.001 }, fmt: 'bits',
+  steps: [
+    String.raw`\(P(0) = fg\), \(P(1) = f(1-g)\), \(P(2) = (1-f)h\), \(P(3) = (1-f)(1-h)\).`,
+    String.raw`Reveal the first coin (\(H_2(f)\)), then the second coin with probability \(f\), the third with probability \(1-f\): \(\boxed{H(X) = H_2(f) + fH_2(g) + (1-f)H_2(h)}\).`,
+    String.raw`\(H_2(\frac14) = \frac14(2) + \frac34\log_2\frac43 = 0.8113\). \(H = 1 + \frac12(0.8113) + \frac12(1) = \boxed{1.9056\text{ bits}}\). Brute force on \((\frac18,\frac38,\frac14,\frac14)\) gives the same.`,
+  ] });
+
+solve('#m-213', { id: 'm-213', must: true, src: 'MacKay Example 2.13',
+  q: String.raw`A source produces a character from \(\{0,\dots,9,a,\dots,z\}\). With probability \(\frac13\) it is a numeral, with probability \(\frac13\) a vowel (5), with probability \(\frac13\) one of the 21 consonants; within each group all are equally likely. Find the entropy.`,
+  ans: { num: 4.9304, tol: 0.001 }, fmt: 'bits',
+  steps: [
+    String.raw`Reveal the group (uniform on 3: \(\log_23\)), then the member (uniform: \(\log_210\), \(\log_25\) or \(\log_221\), each with probability \(\frac13\)).`,
+    String.raw`\(H = \log_23 + \frac13(\log_210 + \log_25 + \log_221) = 1.585 + \frac13(3.322 + 2.322 + 4.392) = \boxed{4.930\text{ bits}}\).`,
+    String.raw`MacKay writes \(\log3 + \frac13\log1050\approx\log30 = 4.907\): about as uncertain as a uniform choice among 30 characters.`,
+  ] });
+
+solve('#m-81', { id: 'm-81', must: true, src: 'MacKay Ex 8.1',
+  q: String.raw`\(U, V, W\) are independent with entropies \(H_u, H_v, H_w\). Let \(X = (U,V)\) and \(Y = (V,W)\). What is \(H(X,Y)\)? \(H(X\mid Y)\)? \(I(X;Y)\)?`,
+  steps: [
+    String.raw`The pair \((X,Y)\) is the same information as \((U,V,W)\): \(H(X,Y) = \boxed{H_u + H_v + H_w}\) (independent ⇒ add).`,
+    String.raw`\(H(Y) = H_v + H_w\). Chain rule: \(H(X\mid Y) = H(X,Y) - H(Y) = \boxed{H_u}\). Knowing \(Y\) gives \(V\); only \(U\) is still unknown.`,
+    String.raw`\(I(X;Y) = H(X) - H(X\mid Y) = (H_u + H_v) - H_u = \boxed{H_v}\): what they share is exactly \(V\).`,
+  ] });
+
+solve('#m-umb', { id: 'm-umb', must: true, src: 'Practice (MacKay Ex 8.2 idea)',
+  q: String.raw`For the umbrella table in idea 9 (rain/dry × umbrella/none: 0.25, 0.05 / 0.15, 0.55), compute \(H(X,Y)\), \(H(X)\), \(H(Y)\), \(H(Y\mid X)\) and \(I(X;Y)\) in bits. Which single observation \(y\) makes \(H(X\mid y)&gt;H(X)\)?`,
+  ans: { num: 0.2512, tol: 0.002 }, fmt: 'I(X;Y), bits',
+  steps: [
+    String.raw`\(H(X,Y) = 0.25\log_24 + 0.05\log_220 + 0.15\log_2\frac1{0.15} + 0.55\log_2\frac1{0.55} = 0.5 + 0.2161 + 0.4105 + 0.4744 = \boxed{1.6010}\).`,
+    String.raw`\(H(X) = H_2(0.3) = 0.5211 + 0.3602 = \boxed{0.8813}\). \(H(Y) = H_2(0.4) = 0.5288 + 0.4422 = \boxed{0.9710}\).`,
+    String.raw`\(H(Y\mid X) = 1.6010 - 0.8813 = \boxed{0.7197}\). \(I = 0.8813 + 0.9710 - 1.6010 = \boxed{0.2512\text{ bits}}\).`,
+    String.raw`\(y\) = umbrella: \(p(\text{rain}\mid y) = 0.625\), \(H_2(0.625) = 0.954&gt;0.881\). The average \(H(X\mid Y) = 0.630\) is still below \(H(X)\).`,
+  ] });
+
+solve('#m-batch', { id: 'm-batch', must: true, src: 'Practice (cross-entropy loss)',
+  q: String.raw`A classifier sees three images. The probabilities it gives to the <b>correct</b> class are 0.9, 0.6 and 0.2. (a) Find the mean cross-entropy loss in nats. (b) Which image dominates the loss, and why does the log make confident mistakes so expensive?`,
+  ans: { num: 0.7419, tol: 0.001 }, fmt: 'mean loss, nats',
+  steps: [
+    String.raw`Per image \(-\ln q(\text{true})\): \(-\ln0.9 = 0.1054\), \(-\ln0.6 = 0.5108\), \(-\ln0.2 = 1.6094\).`,
+    String.raw`(a) Mean \(= \frac{0.1054 + 0.5108 + 1.6094}{3} = \frac{2.2256}3 = \boxed{0.7419\text{ nats}}\).`,
+    String.raw`(b) The third. \(-\ln q\to\infty\) as \(q\to0\): giving the truth probability near 0 is "infinitely surprised", so the loss pushes hardest there.`,
+  ] });
+
+solve('#m-hexp', { id: 'm-hexp', must: true, src: 'Practice (differential entropy)',
+  q: String.raw`(a) Show that the exponential density \(f(x) = \frac1\beta e^{-x/\beta}\), \(x&gt;0\) (Chapter 10) has differential entropy \(1 + \ln\beta\) nats; evaluate for \(\beta = 2\). (b) Find \(h\) for the uniform density on \([0,\frac12]\).`,
+  ans: { num: 1.6931, tol: 0.001 }, fmt: 'answer to (a), nats',
+  steps: [
+    String.raw`(a) \(-\ln f(x) = \ln\beta + \frac x\beta\). \(h = E[\ln\beta + X/\beta] = \ln\beta + \frac{E[X]}\beta = \ln\beta + 1\).`,
+    String.raw`\(\beta = 2\): \(h = 1 + 0.6931 = \boxed{1.6931\text{ nats}}\).`,
+    String.raw`(b) \(f = 2\) on \([0,\frac12]\): \(h = -\int_0^{1/2}2\ln2\,dx = -\ln2 = \boxed{-0.6931\text{ nats}}\). Negative: the density is taller than 1.`,
+  ] });
+</script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logs, convexity, Jensen · MATH 243</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">MATH 243</a> · Extra · Information theory (not on the TF)</div>
+<h1>Logs, convexity, Jensen</h1>
+<p class="trap"><b>Not in the MATH 243 syllabus. Skip it for the TF.</b> This extra part is for machine learning and your own work. It uses only what you already have from Chapters 4–10.</p>
+<p class="lede">Three tools carry all of information theory. The logarithm turns "how many halvings" into a number. Convexity tells you which way a curve bends. Jensen's inequality says what happens when you average through a bent curve. Every proof in the next two chapters ("entropy is at most log n", "KL is never negative") is one line of Jensen.</p>
+<p class="key"><b>What you will be able to do.</b> (A) Move between bits and nats. (B) Compute \(E[f(X)]\) for any \(f\), including \(f\) built from the probabilities themselves. (C) Decide convex or concave with the second derivative. (D) State Jensen's inequality with its equality case, prove it, and use it.<br>Sources: MacKay §2.7 and Ex 2.14, 2.21–2.24; Deisenroth §7.3 (Example 7.3).<br>Mandatory: 8 cards. Worked: 4.</p>
+
+<h2>The idea, one step at a time</h2>
+<p>Story: a friend thinks of a whole number from 1 to 64. You may only ask yes/no questions. Ask "is it bigger than 32?" and, whatever the answer, 32 numbers are left. Each good question halves the pile: 64 → 32 → 16 → 8 → 4 → 2 → 1. Six questions.</p>
+
+<h3>1. The logarithm counts halvings</h3>
+<p>"How many times must I halve 64 to reach 1?" is the question \(2^{?} = 64\). Its answer is the <b class="term">logarithm to base 2</b>: \(\log_2 64 = 6\). With 1000 numbers you need \(\log_2 1000 = 9.97\), so 10 questions. The logarithm is the inverse of the power: \(\log_b y = x \iff b^x = y\).</p>
+
+<h3>2. Small probability = many halvings</h3>
+<p>If one particular number out of 64 comes up, its probability was \(p = \frac1{64}\). The number of halvings to get from "everything" (probability 1) down to it is \(\log_2\frac1p = 6\). Read \(\log_2\frac1p\) as "how many fair coin flips' worth of luck that was". This number is next chapter's surprise.</p>
+
+<h3>3. The base is only a unit</h3>
+<p>Distance in km or in miles: same road, different number. Same with logs. The change-of-base rule
+\[\log_b x = \frac{\ln x}{\ln b}\]
+says every log is a fixed multiple of every other: \(\log_2 x = \frac{\ln x}{\ln 2} = 1.4427\,\ln x\). Base 2 gives <b class="term">bits</b> (coin flips). Base \(e\) gives <b class="term">nats</b>. 1 nat = \(\frac1{\ln2}\) = 1.4427 bits; 1 bit = \(\ln 2\) = 0.6931 nats. Information theory books (MacKay) use bits. Machine learning (Goodfellow) uses nats, because \(\frac{d}{dx}\ln x = \frac1x\) has no stray constant.</p>
+<figure><div class="figrow"><div><div class="figlabel">\(\log_2 x\) and \(\ln x\): one curve stretched, both cross 0 at \(x = 1\)</div><div id="f-logs"></div></div></div>
+<figcaption>At every \(x\) the ratio is the same: \(\log_2 x / \ln x = 1.4427\). Both are negative for \(x&lt;1\) and both rush to \(-\infty\) as \(x\to0\).</figcaption></figure>
+
+<h3>4. Three rules you will use every line</h3>
+<p>\(\log(ab) = \log a + \log b\) (multiplying probabilities of independent events = adding their logs). \(\log\frac1p = -\log p\) (so \(\log\frac1p\ge0\) when \(p\le1\)). \(\log\frac ab = \log a - \log b\). And one limit: \(p\log p\to0\) as \(p\to0^+\), so we agree that \(0\log0 = 0\). An impossible outcome adds nothing to an average.</p>
+
+<h3>5. Expectation of a function</h3>
+<p>From <a href="08-expectation-variance-covariance-chebyshev.html">Chapter 8</a>: if \(X\) takes values \(x\) with probabilities \(p(x)\), then for any function \(f\)
+\[E[f(X)] = \sum_x f(x)\,p(x)\qquad\left(\text{continuous: }\int f(x)\,p(x)\,dx\right).\]
+New twist: \(f\) may be built from the probabilities themselves, for example \(f(x) = \frac1{p(x)}\) or \(f(x) = \log\frac1{p(x)}\). That looks odd, but it is still "a number attached to each outcome", averaged with weights \(p(x)\). MacKay Ex 2.22: \(E\left[\frac1{p(X)}\right] = \sum_x p(x)\cdot\frac1{p(x)} = \sum_x1 = |\mathcal X|\), the number of possible outcomes. You will use this in the entropy proof.</p>
+
+<h3>6. Convex: the chord lies above the curve</h3>
+<p>Story: hang a rope between two poles, or look at a smiling mouth. Pick any two points on the curve and join them with a straight stick (a <b class="term">chord</b>). If the stick always lies on or above the curve, the curve is <b class="term">convex</b> (MacKay: "convex-smile" ⌣). If the stick always lies below, it is <b class="term">concave</b> ("concave-frown" ⌢). In symbols, for all \(x_1, x_2\) and \(0\le\lambda\le1\):
+\[f(\lambda x_1 + (1-\lambda)x_2)\ \le\ \lambda f(x_1) + (1-\lambda)f(x_2).\]
+Left side: the curve at a point between. Right side: the stick at that same point. <b class="term">Strictly</b> convex: equality only at \(\lambda = 0\) or 1 (no straight pieces).</p>
+
+<h3>7. The second-derivative test</h3>
+<p>A smile bends upward: its slope keeps increasing, so \(f''(x)\ge0\). Rule: on an interval, \(f''\ge0\) ⇒ convex; \(f''&gt;0\) ⇒ strictly convex; \(f''\le0\) ⇒ concave. The four you need:</p>
+<div class="tbl"><table>
+<tr><th>\(f(x)\)</th><th>\(f''(x)\)</th><th>shape</th></tr>
+<tr><td>\(x^2\)</td><td>\(2\)</td><td>strictly convex</td></tr>
+<tr><td>\(\ln x\) (\(x&gt;0\))</td><td>\(-\frac1{x^2}\)</td><td>strictly concave</td></tr>
+<tr><td>\(-\ln x = \ln\frac1x\) (\(x&gt;0\))</td><td>\(\frac1{x^2}\)</td><td>strictly convex</td></tr>
+<tr><td>\(x\ln x\) (\(x&gt;0\))</td><td>\(\frac1x\)</td><td>strictly convex</td></tr>
+</table></div>
+
+<h3>8. Jensen: averaging through a bent curve</h3>
+<p>Story: two squares, sides 1 m and 3 m, each picked with probability ½. Average side: 2 m, so "the square of the average side" is 4 m². Average area: \(\frac{1 + 9}2 = 5\) m². The average of the squares beats the square of the average, because \(x^2\) bends upward. That is <b class="term">Jensen's inequality</b>: for convex \(f\),
+\[E[f(X)]\ \ge\ f(E[X]).\]
+For concave \(f\) the sign flips: \(E[f(X)]\le f(E[X])\). <b>Equality case:</b> if \(f\) is strictly convex and \(E[f(X)] = f(E[X])\), then \(X\) is a constant (all its probability sits on one value).</p>
+<figure><div class="figrow"><div><div class="figlabel">Two-point Jensen for \(f(x) = x^2\): the chord's middle (5) is above the curve's value at the middle (4)</div><div id="f-jensen"></div></div></div>
+<figcaption>With two points, Jensen is exactly the chord definition with \(\lambda = P(X = x_1)\). MacKay's physical version: put masses \(p_i\) on the curve at \((x_i, f(x_i))\). Their centre of gravity, at \((E[X], E[f(X)])\), lies above the curve.</figcaption></figure>
+
+<h3>9. Why it is true: the tangent line</h3>
+<p>A convex curve lies above each of its tangent lines. Take the tangent at \(\mu = E[X]\): \(f(x)\ge f(\mu) + f'(\mu)(x - \mu)\) for every \(x\). Average both sides over \(X\): the last term averages to \(f'(\mu)(E[X] - \mu) = 0\). So \(E[f(X)]\ge f(\mu)\). Done. (MacKay Ex 2.14 does it instead by applying the chord inequality again and again; both are fine.)</p>
+
+<h3>10. Three things Jensen gives you at once</h3>
+<ul>
+<li>\(f(x) = x^2\): \(E[X^2]\ge(E[X])^2\), i.e. \(\operatorname{Var}(X)\ge0\), with equality only for a constant. (You knew this; now you know why.)</li>
+<li>\(f = \ln\) (concave): \(E[\ln X]\le\ln E[X]\). With two equally likely values: \(\frac{\ln a + \ln b}2\le\ln\frac{a+b}2\), i.e. \(\sqrt{ab}\le\frac{a+b}2\): <b>GM ≤ AM</b> from <a href="02-mean-median-mode-s-d.html">Chapter 2</a>.</li>
+<li>\(f = \log\frac1x\) (convex): \(E\left[\log\frac1Y\right]\ge\log\frac1{E[Y]}\). This one line is Gibbs' inequality in Chapter x3 and the entropy bound in Chapter x2.</li>
+</ul>
+
+<div class="khata"><h4>Copy into your khata · logarithms</h4>
+<p>\(\log_b y = x\iff b^x = y\). \(\log(ab) = \log a + \log b\); \(\log\frac ab = \log a - \log b\); \(\log\frac1p = -\log p\); \(\log a^k = k\log a\).</p>
+<p><b>Change of base:</b> \(\log_b x = \dfrac{\ln x}{\ln b}\). So \(\log_2 x = \dfrac{\ln x}{\ln 2} = 1.4427\ln x\).</p>
+<p><b>Units:</b> base 2 → bits; base \(e\) → nats. 1 bit = \(\ln2 = 0.6931\) nat; 1 nat = \(\log_2 e = 1.4427\) bits.</p>
+<p><b>Convention:</b> \(\lim_{p\to0^+}p\log p = 0\), so \(0\log0 := 0\).</p>
+<p><b>Expectation of a function</b> (Ch 8): \(E[f(X)] = \sum_x f(x)p(x)\) or \(\int f(x)p(x)\,dx\). Special case: \(E\left[\dfrac1{p(X)}\right] = \sum_x p(x)\dfrac1{p(x)} = |\mathcal X|\) (number of outcomes with \(p&gt;0\)).</p>
+</div>
+
+<div class="khata"><h4>Copy into your khata · convexity and Jensen</h4>
+<p><b>Convex</b> on \((a,b)\): for all \(x_1, x_2\in(a,b)\), \(0\le\lambda\le1\):</p>
+\[f(\lambda x_1 + (1-\lambda)x_2)\le\lambda f(x_1) + (1-\lambda)f(x_2)\quad\text{(chord above curve)}.\]
+<p>Strictly convex: equality only for \(\lambda\in\{0,1\}\). Concave: \(-f\) convex (chord below curve).</p>
+<p><b>Test:</b> \(f''\ge0\) ⇒ convex; \(f''&gt;0\) ⇒ strictly convex; \(f''\le0\) ⇒ concave.<br>Convex: \(x^2\), \(e^x\), \(e^{-x}\), \(-\ln x\), \(x\ln x\), \(\frac1x\) (\(x&gt;0\)). Concave: \(\ln x\), \(\sqrt x\).</p>
+<p><b>Tangent property</b> (differentiable convex \(f\)): \(f(x)\ge f(\mu) + f'(\mu)(x-\mu)\) for all \(x, \mu\).</p>
+<p><b>Jensen's inequality.</b> \(f\) convex ⇒ \(E[f(X)]\ge f(E[X])\). \(f\) concave ⇒ \(E[f(X)]\le f(E[X])\).<br><b>Equality:</b> \(f\) strictly convex (or concave) and equality ⇒ \(X\) is constant with probability 1.</p>
+<p><b>Proof.</b> Let \(\mu = E[X]\). Tangent property: \(f(X)\ge f(\mu) + f'(\mu)(X - \mu)\). Take \(E\) of both sides:</p>
+\[E[f(X)]\ge f(\mu) + f'(\mu)\,(E[X] - \mu) = f(\mu) + 0 = f(E[X]).\ \blacksquare\]
+<p><b>Equality.</b> If \(f\) is strictly convex, \(f(x)&gt;f(\mu) + f'(\mu)(x-\mu)\) for every \(x\ne\mu\). So any probability on values \(\ne\mu\) makes the inequality strict. Equality forces \(P(X = \mu) = 1\).</p>
+<p><b>Corollaries.</b> \(E[X^2]\ge(EX)^2\) (variance \(\ge0\)). \(E[\ln X]\le\ln E[X]\) ⇒ GM ≤ AM. \(E[\log\frac1Y]\ge\log\frac1{E[Y]}\) (used for Gibbs' inequality).</p>
+</div>
+
+<h2>How to use Jensen</h2>
+<div class="recipe"><h4>Recipe</h4><ol>
+<li>Name the random variable \(Y\) (it may be a ratio like \(\frac{q(X)}{p(X)}\) or \(\frac1{p(X)}\)) and the distribution you average over.</li>
+<li>Name the function \(f\). Decide convex or concave with \(f''\).</li>
+<li>Write \(E[f(Y)]\ \ge\ f(E[Y])\) (convex) or \(\le\) (concave). Compute \(E[Y]\); often it collapses to 1 or to \(|\mathcal X|\).</li>
+<li>State the equality case: \(f\) strictly convex ⇒ equality iff \(Y\) is constant. Translate back ("\(p = q\)", "\(p\) uniform").</li></ol></div>
+<div class="trap"><h4>Traps</h4><ul>
+<li>Wrong direction. Check with two points: \(x^2\) at 1 and 3 gives 5 vs 4, so convex means "average of \(f\)" is the bigger one.</li>
+<li>Wrong random variable. MacKay warns about this: for the entropy bound, \(Y = p(X)\) gives the wrong direction; \(Y = \frac1{p(X)}\) works (Chapter x2).</li>
+<li>Equality needs <i>strict</i> convexity. \(f(x) = x\) is convex (and concave) and Jensen is always an equality for it; that tells you nothing about \(X\).</li>
+<li>Mixing bases inside one calculation. Pick bits or nats and stay there; convert once at the end.</li></ul></div>
+
+<h2>Worked examples</h2>
+<div id="w-base"></div>
+<div id="w-squares"></div>
+<div id="w-xlogx"></div>
+<div id="w-proof"></div>
+
+<h2>Mandatory practice</h2>
+<div id="m-221"></div>
+<div id="m-223"></div>
+<div id="m-224"></div>
+<div id="m-nats"></div>
+<div id="m-shape"></div>
+<div id="m-gap"></div>
+<div id="m-gm"></div>
+<div id="m-var"></div>
+
+<h2>One-minute summary</h2>
+<ul>
+<li>\(\log_2\frac1p\) = number of halvings = bits. Change of base: \(\log_2 x = \ln x/\ln2\). 1 bit = 0.6931 nat, 1 nat = 1.4427 bits. \(0\log0 = 0\).</li>
+<li>\(E[f(X)] = \sum f(x)p(x)\); \(f\) may use \(p\) itself: \(E[1/p(X)] = |\mathcal X|\).</li>
+<li>Convex = chord above curve = \(f''\ge0\): \(x^2, -\ln x, x\ln x, e^x\). Concave: \(\ln x, \sqrt x\).</li>
+<li>Jensen: convex ⇒ \(E f(X)\ge f(EX)\); concave flips. Equality with strict convexity \(\Leftrightarrow\) \(X\) constant. Proof: tangent line at \(\mu\), take expectations.</li>
+<li>Gives: Var ≥ 0, GM ≤ AM, and (next chapters) \(H\le\log|\mathcal X|\) and KL ≥ 0.</li>
+</ul>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/stat.js"></script>
+<script>
+plot('#f-logs', { x: [0, 8], y: [-3.5, 3.2], xt: [0, 1, 2, 4, 8], yt: [-3, -2, -1, 0, 1, 2, 3], xlab: 'x', ylab: 'log x', w: 520, h: 280 }, (X, Y) => {
+  const pts = f => Array.from({ length: 400 }, (_, i) => 0.09 + i * (8 - 0.09) / 399).map(x => `${X(x).toFixed(1)},${Y(Math.max(f(x), -3.5)).toFixed(1)}`).join(' ');
+  return `<polyline class="s-acc" points="${pts(Math.log2)}"/><polyline class="s-red" points="${pts(Math.log)}"/>
+    <text class="big acc" x="${X(6.2)}" y="${Y(Math.log2(6.2)) - 8}">log₂ x</text><text class="big red" x="${X(6.2)}" y="${Y(Math.log(6.2)) + 18}">ln x</text>
+    <circle cx="${X(2)}" cy="${Y(1)}" r="3.5" style="fill:var(--accent)"/><text class="lbl" x="${X(2) - 8}" y="${Y(1) - 8}" text-anchor="end">log₂2 = 1</text>
+    <circle cx="${X(2)}" cy="${Y(Math.log(2))}" r="3.5" style="fill:var(--red)"/><text class="lbl" x="${X(2) + 6}" y="${Y(Math.log(2)) + 14}">ln 2 = 0.693</text>`;
+});
+plot('#f-jensen', { x: [0, 4], y: [0, 10], xt: [0, 1, 2, 3, 4], yt: [0, 2, 4, 6, 8, 10], xlab: 'x (side of the square, m)', ylab: 'f(x) = x²', w: 520, h: 300 }, (X, Y) => {
+  const c = Array.from({ length: 200 }, (_, i) => i * 3.2 / 199).map(x => `${X(x).toFixed(1)},${Y(x * x).toFixed(1)}`).join(' ');
+  return `<polyline class="s-fg" style="stroke-width:1.8" points="${c}"/>
+    <line class="s-acc" x1="${X(1)}" y1="${Y(1)}" x2="${X(3)}" y2="${Y(9)}"/>
+    <circle cx="${X(1)}" cy="${Y(1)}" r="4" style="fill:var(--accent)"/><circle cx="${X(3)}" cy="${Y(9)}" r="4" style="fill:var(--accent)"/>
+    <line class="s-fg dash" x1="${X(2)}" y1="${Y(0)}" x2="${X(2)}" y2="${Y(5)}"/>
+    <circle cx="${X(2)}" cy="${Y(5)}" r="4.5" style="fill:var(--accent)"/><text class="big acc" x="${X(2) - 8}" y="${Y(5) - 8}" text-anchor="end">E[f(X)] = 5</text>
+    <circle cx="${X(2)}" cy="${Y(4)}" r="4.5" style="fill:var(--red)"/><text class="big red" x="${X(2) + 8}" y="${Y(4) + 16}">f(E[X]) = 4</text>
+    <text class="lbl" x="${X(1) + 6}" y="${Y(1) + 14}">(1, 1), prob ½</text><text class="lbl" x="${X(3) - 6}" y="${Y(9) - 2}" text-anchor="end">(3, 9), prob ½</text>`;
+});
+
+worked('#w-base', { id: 'w-base', src: 'Practice (change of base)',
+  q: String.raw`(a) Find \(\log_2 8\), \(\log_2\frac18\), \(\log_2 3\) and \(\log_2 10\) using a calculator that only has \(\ln\). (b) A message carries 3 bits. How many nats is that? (c) A loss is 0.6931 nats. How many bits?`,
+  ans: { num: 2.0794, tol: 0.001 }, fmt: 'answer to (b), nats',
+  steps: [
+    String.raw`Rule: \(\log_2 x = \dfrac{\ln x}{\ln2}\), \(\ln 2 = 0.6931\).`,
+    String.raw`(a) \(\log_2 8 = \frac{2.0794}{0.6931} = 3\) (since \(2^3 = 8\)). \(\log_2\frac18 = -3\). \(\log_2 3 = \frac{1.0986}{0.6931} = \boxed{1.585}\). \(\log_2 10 = \frac{2.3026}{0.6931} = \boxed{3.322}\).`,
+    String.raw`(b) bits → nats: multiply by \(\ln 2\). \(3\times0.6931 = \boxed{2.0794\text{ nats}}\) \((= \ln 8)\).`,
+    String.raw`(c) nats → bits: divide by \(\ln2\). \(\frac{0.6931}{0.6931} = \boxed{1\text{ bit}}\). Check: one fair coin flip.`,
+  ] });
+
+worked('#w-squares', { id: 'w-squares', src: 'MacKay Example 2.15',
+  q: String.raw`Three squares have average area \(\bar A = 100\text{ m}^2\). The average of the lengths of their sides is \(\bar l = 10\) m. What can be said about the size of the largest of the three squares?`,
+  ans: { num: 100 }, fmt: 'area of the largest square, m²',
+  steps: [
+    String.raw`Let \(X\) = side of a square picked at random, each of the three with probability \(\frac13\). Given: \(E[X] = 10\) and \(E[f(X)] = 100\) with \(f(x) = x^2\).`,
+    String.raw`\(f''(x) = 2&gt;0\): strictly convex. Jensen: \(E[X^2]\ge(E[X])^2 = 100\). Here \(E[X^2] = 100\): <b>equality</b>.`,
+    String.raw`Equality in Jensen with a strictly convex \(f\) ⇒ \(X\) is constant ⇒ all three sides are 10 m. Largest square: \(\boxed{100\text{ m}^2}\).`,
+    String.raw`Same thing in Chapter 8 language: \(\operatorname{Var}(X) = E[X^2] - (EX)^2 = 100 - 100 = 0\), so no spread.`,
+  ] });
+
+worked('#w-xlogx', { id: 'w-xlogx', src: 'Deisenroth Example 7.3',
+  q: String.raw`Show that the negative entropy function \(f(x) = x\log_2 x\) is convex for \(x&gt;0\). Check the chord definition at \(x_1 = 2\), \(x_2 = 4\), \(\lambda = \frac12\), and the tangent property at \(x = 2\) using the point \(y = 4\).`,
+  ans: { num: 4.755, tol: 0.001 }, fmt: 'f(3), 3 decimals',
+  steps: [
+    String.raw`\(f(x) = \frac{x\ln x}{\ln 2}\). \(f'(x) = \frac{\ln x + 1}{\ln2} = \log_2 x + \frac1{\ln2}\). \(f''(x) = \frac1{x\ln2}&gt;0\) for \(x&gt;0\) ⇒ strictly convex.`,
+    String.raw`<b>Chord.</b> Curve at the middle: \(f(3) = 3\log_2 3 = 3(1.585) = \boxed{4.755}\). Stick at the middle: \(\frac12f(2) + \frac12f(4) = \frac12(2) + \frac12(8) = 5\). \(4.755\le5\) ✓.`,
+    String.raw`<b>Tangent.</b> \(f(2) + f'(2)(4 - 2) = 2 + \left(1 + \frac1{0.6931}\right)(2) = 2 + 2.4427(2) = 6.885\). Curve: \(f(4) = 8\ge6.885\) ✓. The curve sits above its tangent.`,
+  ] });
+
+worked('#w-proof', { id: 'w-proof', src: 'MacKay Ex 2.14 (prove Jensen)',
+  q: String.raw`Prove Jensen's inequality for a discrete \(X\) taking values \(x_1,\dots,x_n\) with probabilities \(p_1,\dots,p_n\): if \(f\) is convex then \(\sum_ip_if(x_i)\ge f\left(\sum_ip_ix_i\right)\). Do it in two ways.`,
+  steps: [
+    String.raw`<b>Way 1 (tangent, needs \(f\) differentiable).</b> \(\mu = \sum p_ix_i\). Convex ⇒ \(f(x_i)\ge f(\mu) + f'(\mu)(x_i - \mu)\) for each \(i\). Multiply by \(p_i\ge0\) and add: \(\sum p_if(x_i)\ge f(\mu)\sum p_i + f'(\mu)\left(\sum p_ix_i - \mu\sum p_i\right) = f(\mu) + 0\). \(\blacksquare\)`,
+    String.raw`<b>Way 2 (induction on \(n\), chord only).</b> \(n = 2\): this is the chord definition with \(\lambda = p_1\).`,
+    String.raw`Step: assume true for \(n - 1\) points. Put \(s = p_2 + \dots + p_n = 1 - p_1\) and \(y = \sum_{i\ge2}\frac{p_i}{s}x_i\) (the weights \(\frac{p_i}s\) add to 1). Then \(\sum p_ix_i = p_1x_1 + s\,y\).`,
+    String.raw`\(f(p_1x_1 + sy)\le p_1f(x_1) + s\,f(y)\) (chord, \(\lambda = p_1\)) \(\le p_1f(x_1) + s\sum_{i\ge2}\frac{p_i}sf(x_i)\) (hypothesis for \(n-1\)) \(= \sum_ip_if(x_i)\). \(\blacksquare\)`,
+  ] });
+
+solve('#m-221', { id: 'm-221', must: true, src: 'MacKay Ex 2.21',
+  q: String.raw`Let \(p_a = 0.1\), \(p_b = 0.2\), \(p_c = 0.7\). Let \(f(a) = 10\), \(f(b) = 5\), \(f(c) = \frac{10}7\). What is \(E[f(x)]\)? What is \(E[1/P(x)]\)?`,
+  ans: { num: 3 }, fmt: 'E[f(x)]',
+  steps: [
+    String.raw`\(E[f(x)] = \sum p_xf(x) = 0.1(10) + 0.2(5) + 0.7\left(\frac{10}7\right) = 1 + 1 + 1 = \boxed{3}\).`,
+    String.raw`Notice \(f(x) = \frac1{P(x)}\) for every \(x\) (\(\frac1{0.1} = 10\), \(\frac1{0.2} = 5\), \(\frac1{0.7} = \frac{10}7\)). So \(E[1/P(x)] = E[f(x)] = \boxed{3}\) = the number of outcomes (MacKay Ex 2.22).`,
+  ] });
+
+solve('#m-223', { id: 'm-223', must: true, src: 'MacKay Ex 2.22 and 2.23',
+  q: String.raw`(a) For an arbitrary ensemble (a random variable with outcomes \(\mathcal X\), all with \(P(x)&gt;0\)), what is \(E[1/P(x)]\)? (b) Let \(p_a = 0.1\), \(p_b = 0.2\), \(p_c = 0.7\), and \(g(a) = 0\), \(g(b) = 1\), \(g(c) = 0\). What is \(E[g(x)]\)?`,
+  ans: { num: 0.2 }, fmt: 'answer to (b)',
+  steps: [
+    String.raw`(a) \(E[1/P(x)] = \sum_{x\in\mathcal X}P(x)\cdot\frac1{P(x)} = \sum_{x\in\mathcal X}1 = \boxed{|\mathcal X|}\), the number of possible outcomes. It does not depend on the probabilities at all.`,
+    String.raw`(b) \(E[g(x)] = 0.1(0) + 0.2(1) + 0.7(0) = \boxed{0.2} = p_b\). An indicator's expectation is the probability of its event.`,
+  ] });
+
+solve('#m-224', { id: 'm-224', must: true, src: 'MacKay Ex 2.24',
+  q: String.raw`Let \(p_a = 0.1\), \(p_b = 0.2\), \(p_c = 0.7\). What is the probability that \(P(x)\in[0.15, 0.5]\)? What is \(P\left(\left|\log\frac{P(x)}{0.2}\right|&gt;0.05\right)\)? (log base 2.)`,
+  ans: { num: 0.8 }, fmt: 'second answer',
+  steps: [
+    String.raw`\(P(x)\) is a random variable: it takes the value 0.1, 0.2, 0.7 with probabilities 0.1, 0.2, 0.7. Only \(x = b\) gives \(P(x)\in[0.15, 0.5]\). Probability \(= p_b = \boxed{0.2}\).`,
+    String.raw`\(\left|\log_2\frac{P(x)}{0.2}\right|\): \(a\): \(|\log_2 0.5| = 1\); \(b\): \(|\log_21| = 0\); \(c\): \(|\log_2 3.5| = 1.807\).`,
+    String.raw`Greater than 0.05 for \(a\) and \(c\): probability \(= 0.1 + 0.7 = \boxed{0.8}\).`,
+  ] });
+
+solve('#m-nats', { id: 'm-nats', must: true, src: 'Practice (units)',
+  q: String.raw`(a) A source has an entropy of 2.5 bits per symbol. Express it in nats. (b) A neural network's loss is 1.2 nats. Express it in bits. (c) Show that \(\log_4 x = \frac12\log_2 x\), and say what unit base 4 would measure.`,
+  ans: { num: 1.7329, tol: 0.001 }, fmt: 'answer to (a), nats',
+  steps: [
+    String.raw`(a) \(2.5\times\ln2 = 2.5\times0.6931 = \boxed{1.7329\text{ nats}}\).`,
+    String.raw`(b) \(1.2\times\log_2 e = 1.2\times1.4427 = \boxed{1.7312\text{ bits}}\).`,
+    String.raw`(c) \(\log_4 x = \frac{\log_2 x}{\log_2 4} = \frac{\log_2x}2\). One base-4 unit = one 4-way question = 2 yes/no questions.`,
+  ] });
+
+solve('#m-shape', { id: 'm-shape', must: true, src: 'Practice (second-derivative test)',
+  q: String.raw`For \(x&gt;0\), decide convex or concave, with \(f''\): (i) \(e^{-x}\), (ii) \(\sqrt x\), (iii) \(\frac1x\), (iv) \(\ln\frac1x\), (v) \(x\ln x - x\), (vi) \(\log_2 x\).`,
+  steps: [
+    String.raw`(i) \(f'' = e^{-x}&gt;0\): strictly convex. (ii) \(f'' = -\frac14x^{-3/2}&lt;0\): strictly concave.`,
+    String.raw`(iii) \(f'' = \frac2{x^3}&gt;0\): strictly convex. (iv) \(\ln\frac1x = -\ln x\), \(f'' = \frac1{x^2}&gt;0\): strictly convex.`,
+    String.raw`(v) \(f' = \ln x + 1 - 1 = \ln x\), \(f'' = \frac1x&gt;0\): strictly convex. (vi) \(f'' = -\frac1{x^2\ln2}&lt;0\): strictly concave (base only rescales; the shape stays).`,
+  ] });
+
+solve('#m-gap', { id: 'm-gap', must: true, src: 'Practice (Jensen with numbers)',
+  q: String.raw`\(X\) takes the values 1, 2, 4 with probabilities \(\frac12, \frac14, \frac14\). Compute \(E[\log_2X]\) and \(\log_2E[X]\). Which is bigger, and which theorem predicts it?`,
+  ans: { num: 0.75 }, fmt: 'E[log₂ X]',
+  steps: [
+    String.raw`\(E[\log_2X] = \frac12(0) + \frac14(1) + \frac14(2) = \boxed{0.75}\).`,
+    String.raw`\(E[X] = \frac12(1) + \frac14(2) + \frac14(4) = 2\), so \(\log_2E[X] = \log_22 = \boxed{1}\).`,
+    String.raw`\(0.75&lt;1\). \(\log_2\) is strictly concave, so Jensen gives \(E[\log X]\le\log E[X]\), strict because \(X\) is not constant. Gap = 0.25 bit.`,
+  ] });
+
+solve('#m-gm', { id: 'm-gm', must: true, src: 'Practice (GM ≤ AM from Jensen; ties to Ch 2)',
+  q: String.raw`(a) Use Jensen with \(f = \ln\) to prove \(\sqrt[n]{x_1x_2\cdots x_n}\le\frac{x_1 + \dots + x_n}n\) for positive \(x_i\), with equality iff all \(x_i\) are equal. (b) A population grows by factors 1.2 and 1.3 in two decades. Find the GM and AM of the factors.`,
+  ans: { num: 1.2490, tol: 0.0005 }, fmt: 'GM, 4 decimals',
+  steps: [
+    String.raw`(a) Let \(X\) take each \(x_i\) with probability \(\frac1n\). \(\ln\) is strictly concave, so \(E[\ln X]\le\ln E[X]\): \(\frac1n\sum\ln x_i\le\ln\frac{\sum x_i}n\).`,
+    String.raw`Left side \(= \ln\sqrt[n]{x_1\cdots x_n}\). \(e^t\) is increasing, so \(\sqrt[n]{x_1\cdots x_n}\le\frac{\sum x_i}n\). Equality \(\Leftrightarrow\) \(X\) constant \(\Leftrightarrow\) all \(x_i\) equal. \(\blacksquare\)`,
+    String.raw`(b) \(\text{GM} = \sqrt{1.2\times1.3} = \sqrt{1.56} = \boxed{1.2490}\); AM \(= 1.25\). GM \(&lt;\) AM, as proved.`,
+  ] });
+
+solve('#m-var', { id: 'm-var', must: true, src: 'Practice (variant of MacKay Example 2.15)',
+  q: String.raw`Three squares have average area 120 m² and average side 10 m. (a) Explain with Jensen why they cannot all be the same size. (b) Find the variance of their side lengths.`,
+  ans: { num: 20 }, fmt: 'variance, m²',
+  steps: [
+    String.raw`(a) \(X\) = side of a random one of the three. \(E[X^2] = 120&gt;100 = (E[X])^2\). Strict inequality in Jensen for strictly convex \(x^2\) ⇒ \(X\) is not constant ⇒ the sides differ.`,
+    String.raw`(b) \(\operatorname{Var}(X) = E[X^2] - (E[X])^2 = 120 - 100 = \boxed{20\text{ m}^2}\). The Jensen gap for \(x^2\) is exactly the variance.`,
+  ] });
+</script>
+</body>
+</html>
