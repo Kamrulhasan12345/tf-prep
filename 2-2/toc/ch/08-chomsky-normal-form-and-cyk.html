@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chomsky normal form and CYK · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part II · Context-free languages</div>
+<h1>Chomsky normal form and CYK</h1>
+<p class="lede">Can this grammar generate this string? A general grammar gives no easy way to check. After one cleanup (Chomsky normal form) every rule either splits in two or writes one letter, and a simple table (CYK) answers the question.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li><b>Chomsky normal form (CNF):</b> every rule is <code>A → BC</code> (two variables) or <code>A → a</code> (one terminal). The only extra allowed: <code>S → ε</code> for the start variable, which must not appear on any right side.</li>
+<li><b>Conversion, in this order:</b> (1) new start variable, (2) remove ε-rules, (3) remove unit rules <code>A → B</code>, (4) remove useless variables, (5) replace terminals inside long bodies, (6) split bodies longer than 2.</li>
+<li><b>CYK</b> fills a triangle table. Cell (start i, length ℓ) = the set of variables that can generate that substring. Length 1: look up <code>A → a</code>. Longer: try <b>every split</b> into two pieces and combine with rules <code>A → BC</code>.</li>
+<li>The string is in L(G) iff the <b>top cell contains S</b>. Time: O(n³).</li>
+<li>CYK needs CNF. A grammar that is not in CNF must be converted first.</li>
+</ol></div>
+
+<h2>1. A story: the cut-in-two game</h2>
+<p>You are given a long ribbon of letters and asked: "can the rule book make this ribbon?" Suppose every rule in the book is of one of two kinds: <b>write one letter</b>, or <b>glue two pieces together</b>. Then the ribbon must have been glued from two shorter ribbons, each made by the same rule book. So to check a ribbon you <b>cut it in two, everywhere you can</b>, and ask the same question about both halves. That is the whole algorithm. Chomsky normal form is just "rewrite the rule book so that only these two kinds of rules remain".</p>
+
+<h2>2. Tiny ideas: Chomsky normal form</h2>
+<h3>Idea 1: the shape of a CNF rule</h3>
+<div class="def"><dl><dt>Chomsky normal form (Sipser)</dt><dd>Every rule has one of these shapes: <code>A → BC</code> (B and C are variables, <b>neither is the start variable</b>), or <code>A → a</code> (a is a terminal), or <code>S → ε</code> (only for the start variable S). Nothing else.</dd></dl></div>
+<p>HMU: <code>A → BC</code> or <code>A → a</code> only; the empty string is simply not allowed (CNF there describes languages without ε). If the question does not say, use the Sipser form above.</p>
+<h3>Idea 2: why it helps</h3>
+<p>In CNF every parse tree is <b>binary</b>: a node has two variable children, or one terminal child. A string of length n ≥ 1 is derived in exactly <b>2n − 1</b> steps (n − 1 splitting steps and n letter steps). That is what lets CYK cut the string in two at every node.</p>
+<h3>Idea 3: every CFG can be converted</h3>
+<p>Six cleanups, each one in the slide order. A bad rule is replaced by <b>copies</b> that do the same job. Press Play on the conversion of the grammar from TF 2021-22 Q5:</p>
+<div id="c1"></div>
+<table class="mat"><tr><th>Step</th><th>What is wrong</th><th>How to fix</th></tr>
+<tr><td>1 new start</td><td>S may appear on a right side</td><td>add <code>S₀ → S</code>, S₀ is the new start</td></tr>
+<tr><td>2 ε-rules</td><td>A → ε</td><td>find <b>nullable</b> variables (derive ε). For every rule, add copies with each nullable symbol left out. Delete the ε-rules (keep <code>S₀ → ε</code> only if ε ∈ L)</td></tr>
+<tr><td>3 unit rules</td><td>A → B</td><td>for every A, B with A ⇒* B by units, give A all the non-unit rules of B. Delete the unit rules</td></tr>
+<tr><td>4 useless</td><td>variables that derive no string, or that no derivation from S reaches</td><td>delete them and the rules that use them</td></tr>
+<tr><td>5 terminals</td><td>a terminal in a body of length ≥ 2 (<code>A → 0A</code>)</td><td>new variable <code>Y → 0</code>, write <code>A → YA</code></td></tr>
+<tr><td>6 long bodies</td><td>body longer than 2 (<code>A → BCD</code>)</td><td><code>A → B X</code>, <code>X → CD</code></td></tr></table>
+<p><b>Why this order.</b> Removing ε-rules can create new unit rules (so ε before unit). Terminals and long bodies are fixed last, because the earlier steps create new bodies. Step 4 may be done first or last (HMU does it right after ε and unit); the answer must say which variables were useless.</p>
+<p>Names of the new variables are your choice. The language must not change; check it on one short string.</p>
+
+<div class="exam"><div class="exam-src">TF 2021-22 Q5 · 15 marks</div>
+<div class="exam-q"><p>Convert <code>S → A1A | B; A → 0A | 1A | ε; B → 1</code> to Chomsky normal form, showing the conversion steps.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>Write every step as its own line. The animation above is the answer; here is the same in words.</p>
+<ol>
+<li><b>New start.</b> <code>S₀ → S</code>.</li>
+<li><b>ε-rules.</b> Nullable: only A. Replace each rule using A by all versions with and without it: <code>S → A1A | A1 | 1A | 1 | B</code>, <code>A → 0A | 0 | 1A | 1</code>. <code>B → 1</code> unchanged. A → ε deleted.</li>
+<li><b>Unit rules.</b> <code>S → B</code> becomes <code>S → 1</code> (already there). <code>S₀ → S</code> becomes <code>S₀ → A1A | A1 | 1A | 1</code>.</li>
+<li><b>Useless.</b> S and B can no longer be reached from S₀: delete them.</li>
+<li><b>Terminals.</b> <code>Z → 1</code>, <code>Y → 0</code>: <code>S₀ → AZA | AZ | ZA | 1</code>, <code>A → YA | 0 | ZA | 1</code>.</li>
+<li><b>Long bodies.</b> <code>AZA → AX</code> with <code>X → ZA</code>.</li>
+</ol>
+<div class="gram"><div>S₀ → AX | AZ | ZA | 1</div><div>A → YA | ZA | 0 | 1</div><div>X → ZA</div><div>Z → 1</div><div>Y → 0</div></div>
+<p><b>Check.</b> A generates every non-empty binary string, so S₀ generates "something, a 1, something" = the strings that contain at least one 1, which is what the original grammar generates.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2016-17 Q6(b), 2014-15 Q5(c) · 9-10 marks</div>
+<div class="exam-q"><p>What is CNF? Convert <code>A → BAB | B | ε; B → 00 | ε</code> to CNF, showing the steps.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>Definition: Idea 1. This one has nullable variables B and A (and the new start). Watch step 2: <code>A → BAB</code> needs <b>all</b> variants with the nullable B's and A left out: <code>BAB, AB, BA, BB, A, B</code> (a rule <code>A → A</code> is dropped).</p>
+<div id="c2"></div>
+<p>The language is (00)*, that is, even-length strings of 0s including ε. ε is kept by the single rule <code>A₀ → ε</code>, which is why A₀ must not appear on any right side.</p>
+</div></details></div>
+
+<h2>3. The CYK table</h2>
+<h3>Idea 4: a table of "who can make this piece"</h3>
+<p>Take the grammar below (it is in CNF; this is the one from CT-3) and the string <code>1011</code>.</p>
+<div class="gram"><div>S → BZ | CY | ZZ | YY</div><div>B → ZA&nbsp;&nbsp;&nbsp;&nbsp;C → YA</div><div>A → ZA | YA | 0 | 1</div><div>Z → 0&nbsp;&nbsp;&nbsp;&nbsp;Y → 1</div></div>
+<p>For each <b>piece</b> (substring) we keep a set: the variables that can generate exactly that piece. The table has a row for each length ℓ and a column for the position where the piece starts.</p>
+<ol>
+<li><b>Row 1, single letters.</b> For the letter c, put every variable with a rule <code>A → c</code>.</li>
+<li><b>Row ℓ ≥ 2.</b> For the piece starting at i of length ℓ, try <b>every split</b> into a left piece of length k and a right piece of length ℓ − k (k = 1 … ℓ−1). Look up both pieces in the table (they are shorter, so they are already filled). For every rule <code>A → BC</code> with B in the left set and C in the right set, put A in the cell.</li>
+<li><b>Answer.</b> The top cell (length n) contains S ⇔ the string is in L(G).</li>
+</ol>
+<div class="recipe"><h4>Recipe · CYK</h4><ol>
+<li>Check the grammar is in CNF. If not, convert first.</li>
+<li>Draw the triangle, input letters along the bottom. Row 1 from the terminal rules.</li>
+<li>Rows 2 to n, left to right. In every cell try <b>all</b> splits; write the union of what they give. An empty cell is fine: write ∅.</li>
+<li>Look at the top cell: S in it → accept, else reject.</li></ol></div>
+<p>Play it. Each step shows every split that was tried.</p>
+<div id="y1"></div>
+<p>1011 is accepted: the top cell has S. Describing the language: A makes every non-empty binary string, so <code>B = ZA</code> is "0 followed by something", <code>C = YA</code> is "1 followed by something". Then <code>S → BZ</code> is <code>0·x·0</code>, <code>S → CY</code> is <code>1·x·1</code> (x non-empty), and <code>ZZ</code>, <code>YY</code> add <code>00</code> and <code>11</code>. So L(G) = <b>binary strings of length at least 2 whose first and last symbols are equal</b>. Check it against the table: <code>1011</code> starts and ends with 1. ✓.</p>
+
+<h3>Idea 5: cost and the empty string</h3>
+<p>There are about n²/2 cells, each tries up to n splits and the rules of G: O(n³ · |G|). The empty string is not in the table: it is in L(G) iff the grammar has <code>S → ε</code>.</p>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q6, 2019-20 Q7, Jan 2020 Q7 · 15 marks</div>
+<div class="exam-q"><p>For the CNF grammar above, use CYK to test <code>0010</code>, showing the table, and describe L(G) in simple English. (The same grammar was asked with 01100 in 2019-20 and with 10011 in Jan 2020.)</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<div id="y2"></div>
+<p>The top cell contains S, so <code>0010 ∈ L(G)</code>. Evidence (write one such split in the exam): the split <code>001 | 0</code> gives <code>B ∈ X(001)</code> and <code>Z ∈ X(0)</code>, and <code>S → BZ</code>.</p>
+<p><b>Language:</b> strings of length at least 2 that start and end with the same symbol. (0010 starts and ends with 0.)</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2022-23 Q7 · 15 marks</div>
+<div class="exam-q"><p>For the CNF grammar <code>S → AB | AY | YA | 1; A → ZA | YA | 0 | 1; B → YA; Z → 0; Y → 1</code>, use CYK to decide whether <code>0100</code> is in L(G). Show the table.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<div id="y3"></div>
+<p>The top cell contains S (for example, the split <code>0 | 100</code>: A makes 0, B makes 100 as <code>YA</code>, and <code>S → AB</code>). So <code>0100 ∈ L(G)</code>.</p>
+<p><b>Language:</b> A = every non-empty string, B = 1 followed by something. So <code>AB</code> = something, then a 1, then something; <code>AY</code> = ends in 1; <code>YA</code> = starts with 1; <code>S → 1</code> = just "1". The language is <b>all strings that contain at least one 1</b>.</p>
+</div></details></div>
+
+<h2>Exam mode</h2>
+<p>A CNF conversion or a CYK table appeared in 6 of the last 7 papers (not in 2024-25), 10 to 15 marks. It is mechanical, so it is free marks if you are neat and show every step.</p>
+<div class="write"><h4>What to write · convert to CNF</h4><ol>
+<li>One line per step, naming the step ("Step 2: remove ε-rules; nullable = {A}").</li>
+<li>After each step, <b>rewrite the whole grammar</b>, not just the changed rules.</li>
+<li>Final grammar boxed. One sentence: what language it generates, and one test string.</li></ol></div>
+<div class="write"><h4>What to write · CYK</h4><ol>
+<li>Restate the grammar and the string; number the positions 1 to n.</li>
+<li>Draw the table with the letters at the bottom and the row of length ℓ marked.</li>
+<li>Show at least the splits for the top cell and one more cell: <code>X(1..3) × X(4..4) → S</code>.</li>
+<li>State: "S ∈ top cell, so w ∈ L(G)" (or "S ∉ top cell, so w ∉ L(G)").</li>
+<li>If asked, describe L(G) by naming what each variable generates.</li></ol></div>
+
+<h2>Test it yourself</h2>
+<p>Run <code>0110</code>, <code>1010</code>, <code>01</code> and <code>00</code> in the CYK stepper below. Predict first: does the string start and end with the same symbol?</p>
+<div id="y4"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Trying only one split.</b> Every cell needs <b>all</b> k from 1 to ℓ−1. A missed split gives a wrong, smaller cell.</li>
+<li><b>Using CYK on a grammar that is not in CNF.</b> The table only knows <code>A → BC</code> and <code>A → a</code>.</li>
+<li><b>Removing unit rules before ε-rules.</b> Removing ε creates new unit rules. Order matters.</li>
+<li><b>Forgetting a variant</b> in step 2: a rule with two nullable symbols has 2² − 1 = 3 versions besides the original.</li>
+<li><b>Losing ε.</b> If ε ∈ L, keep <code>S₀ → ε</code>. Deleting every ε-rule changes the language.</li>
+<li><b>Changing the language.</b> New variables only shorten bodies; test one short string before and after.</li>
+<li><b>Leaving a long body or a terminal in a body of length 2.</b> Scan the final grammar rule by rule: each must be BC or a.</li>
+<li><b>Mixing the table axes.</b> Cell (i, ℓ): start position and length. The right piece of a split starts at i + k.</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>CNF rules: <code>A → BC</code>, <code>A → a</code>, and <code>S → ε</code> for the start only (start not on any right side).</li>
+<li>Convert: new start → remove ε → remove unit → remove useless → terminals out of long bodies → break bodies longer than 2.</li>
+<li>CYK: row 1 from terminal rules; cell (i, ℓ) = all A with <code>A → BC</code>, B in (i, k), C in (i+k, ℓ−k), for <b>every</b> k.</li>
+<li>w ∈ L(G) iff S ∈ top cell. ε ∈ L(G) iff <code>S → ε</code>. Time O(n³).</li>
+<li>To describe the language, say what each variable generates, then combine.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+const G3 = 'S -> BZ | CY | ZZ | YY; B -> ZA; C -> YA; A -> ZA | YA | 0 | 1; Z -> 0; Y -> 1';
+cnfSteps('#c1', 'S -> A1A | B; A -> 0A | 1A | ε; B -> 1');
+cnfSteps('#c2', 'A -> BAB | B | ε; B -> 00 | ε');
+cykTable('#y1', G3, '1011');
+cykTable('#y2', G3, '0010');
+cykTable('#y3', 'S -> AB | AY | YA | 1; A -> ZA | YA | 0 | 1; B -> YA; Z -> 0; Y -> 1', '0100');
+cykTable('#y4', G3, '0110');
+
+practice('#p1', { id: 'c08-1', src: 'TF 2017-18 Q7 · 15 marks', q: '(a) Convert <code>S → A1A | B; A → 0A | 1A | ε; D → 00</code> to CNF, showing all steps (0 and 1 are terminals). (b) Use CYK to decide whether <code>01101</code> is in the resulting grammar.',
+  steps: ['Which variables are useless here? B has no rules; D is never used.', 'Do the steps in order: new start, ε, unit, useless, terminals, long bodies.', '(b) A generates every non-empty string; what does S₀ need?'],
+  answer: '<p><b>(a)</b> Useless: B derives nothing (delete <code>S → B</code>); D is unreachable (delete). New start <code>S₀ → S</code>. Nullable: A. After ε: <code>S → A1A | A1 | 1A | 1</code>, <code>A → 0A | 0 | 1A | 1</code>. Unit: <code>S₀ → A1A | A1 | 1A | 1</code>, S now unreachable. Terminals <code>Z → 1</code>, <code>Y → 0</code>; long body <code>AZA → AX</code>, <code>X → ZA</code>. Result: <code>S₀ → AX | AZ | ZA | 1; A → YA | ZA | 0 | 1; X → ZA; Z → 1; Y → 0</code>.</p><p><b>(b)</b> The language is "contains a 1" and 01101 does. CYK: the top cell {S₀, A} contains S₀, so <code>01101 ∈ L</code>. For instance the split <code>0 | 1101</code>: A makes 0 and X makes 1101 (as 1·101), so <code>S₀ → AX</code>.</p>' });
+practice('#p2', { id: 'c08-2', src: 'TF 2008-09 Q2(a–c) · 23 marks', q: 'For <code>S → ASB | ε; A → aAS | a; B → SbS | A | bb</code>: (a) eliminate ε-productions; (b) eliminate unit productions; (c) eliminate useless symbols.',
+  steps: ['(a) Which variable is nullable? Then list every version of each rule with S left out.', '(b) The only unit rule is B → A. Copy A’s bodies into B.', '(c) Is every variable generating and reachable?'],
+  answer: '<p><b>(a)</b> Nullable: S. <code>S → ASB | AB</code>; <code>A → aAS | aA | a</code>; <code>B → SbS | Sb | bS | b | A | bb</code>. (ε is no longer generated: if ε must stay, add a new start <code>S₀ → S | ε</code>.)</p><p><b>(b)</b> <code>B → A</code> becomes <code>B → aAS | aA | a</code>: <code>B → SbS | Sb | bS | b | bb | aAS | aA | a</code>.</p><p><b>(c)</b> A derives a, B derives b, S derives ab: all generating. S is the start, A and B appear in S → ASB: all reachable. No useless symbols.</p>' });
+practice('#p3', { id: 'c08-3', src: 'TF 2019-20 Q7 · 15 marks', q: 'For the CT-3 grammar (<code>S → BZ | CY | ZZ | YY; B → ZA; C → YA; A → ZA | YA | 0 | 1; Z → 0; Y → 1</code>) use CYK to test <code>01100</code>. Describe L(G).',
+  steps: ['Row 1: 0 → {A, Z}; 1 → {A, Y}.', 'Row 2 for the pieces 01, 11, 10, 00. What does S → ZZ or YY give?', 'The top split 0110 | 0 uses B ∈ X(0110) and Z.'],
+  answer: '<p>Rows from the top (cell order left to right): len 5 {S, B, A}; len 4 {S, B, A}, {C, A}; len 3 {B, A}, {C, A}, {C, A}; len 2 {B, A}, {S, C, A}, {C, A}, {S, B, A}; len 1 {Z, A}, {Y, A}, {Y, A}, {Z, A}, {Z, A}. S is in the top cell (split <code>0110 | 0</code>: B makes 0110, Z makes 0, and <code>S → BZ</code>), so <code>01100 ∈ L</code>. L = strings of length ≥ 2 that start and end with the same symbol.</p>' });
+practice('#p4', { id: 'c08-4', src: 'TF Jan 2020 Q7 · 15 marks', q: 'Same grammar. Decide whether <code>10011</code> is in L(G) by CYK.',
+  steps: ['Row 1: 1,0,0,1,1.', 'Top split: 1001 | 1 uses C ∈ X(1001) and Y.'],
+  answer: '<p>Top cell {S, C, A}: contains S (split <code>1001 | 1</code>: C makes 1001 as <code>1·(001)</code>, Y makes 1, <code>S → CY</code>). Accepted. First and last symbols are both 1, which agrees with the language description.</p>' });
+practice('#p5', { id: 'c08-5', src: 'CT-3 Q1 style (a rejecting case)', q: 'Same grammar. Run CYK on <code>1010</code>. Why is it rejected, and what does the top cell look like?',
+  steps: ['Compute row 3 first: 101 and 010.', 'Try the three splits of the whole string. Which pairs of sets have a rule?'],
+  answer: '<p>Rows: len 4 {C, A}; len 3 {S, C, A}, {S, B, A}; len 2 {C, A}, {B, A}, {C, A}; len 1 {Y, A}, {Z, A}, {Y, A}, {Z, A}. The top cell is {C, A}: it has no S. Why no S: <code>S → CY</code> needs a piece starting with 1 followed by a final 1; <code>S → BZ</code> needs a piece starting with 0 followed by a final 0; <code>ZZ</code> and <code>YY</code> need length 2. The string starts with 1 and ends with 0, so none of the three splits <code>1 | 010</code>, <code>10 | 10</code>, <code>101 | 0</code> can produce S. Rejected. ✓</p>' });
+practice('#p6', { id: 'c08-6', src: 'TF 2007-08 Q13 and 2014-15 Q5(c)', q: 'What is Chomsky normal form? State the steps that turn an arbitrary CFG into CNF and the reason for their order.',
+  steps: ['Write the three allowed rule shapes first.', 'Which step can create new unit rules?'],
+  answer: '<p>A CFG is in CNF if every rule is <code>A → BC</code> (B, C variables, not the start) or <code>A → a</code>, plus possibly <code>S → ε</code> for the start variable. Steps: (1) new start variable; (2) remove ε-rules; (3) remove unit rules; (4) remove useless symbols; (5) replace terminals in bodies of length ≥ 2 by new variables; (6) split bodies longer than 2 into chains of two. Order: ε before unit, since removing ε-rules can create unit rules; terminals and long bodies last, since earlier steps create the bodies they would break. Every CFG can be converted this way without changing its language (except possibly ε, kept by <code>S₀ → ε</code>).</p>' });
+</script>
+</body>
+</html>

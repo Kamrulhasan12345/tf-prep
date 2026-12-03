@@ -14,10 +14,11 @@ const BOOK = {
       ["ch/04-regular-expressions-both-ways.html", "Regular expressions both ways", "1.3"],
       ["ch/05-closure-properties-and-their-proofs.html", "Closure properties and their proofs", "1.1\u20131.3"],
       ["ch/06-pumping-lemma-for-regular-languages.html", "Pumping lemma for regular languages", "1.4"] ] },
-    { title: "Part II \u00b7 Context-free languages", soon: true, chapters: [
+    { title: "Part II \u00b7 Context-free languages", chapters: [
       ["ch/07-cfg-design-parse-trees-ambiguity.html", "CFG design, parse trees, ambiguity", "2.1"],
       ["ch/08-chomsky-normal-form-and-cyk.html", "Chomsky normal form and CYK", "2.1"],
-      ["ch/09-pda-design-patterns.html", "PDA design patterns", "2.2"],
+      ["ch/09-pda-design-patterns.html", "PDA design patterns", "2.2"] ] },
+    { title: "Part II \u00b7 Context-free languages (coming)", soon: true, chapters: [
       ["ch/10-cfg-to-pda-pda-to.html", "CFG to PDA, PDA to CFG, DPDA", "2.2, 2.4"],
       ["ch/11-pumping-lemma-for-cfls.html", "Pumping lemma for CFLs", "2.3"] ] },
     { title: "Part III \u00b7 Computability", soon: true, chapters: [

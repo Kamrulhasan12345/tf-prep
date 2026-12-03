@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFG design, parse trees, ambiguity · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+</head>
+<body>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part II · Context-free languages</div>
+<h1>CFG design, parse trees, ambiguity</h1>
+<p class="lede">A grammar is a machine that <i>writes</i> strings instead of reading them. It can match pairs, like aⁿbⁿ, which no finite automaton can. This chapter: how to read a grammar, how to design one, how to draw its parse tree, and what "ambiguous" means.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li>A grammar is a set of <b>rules</b> <code>A → body</code>. Start from the start variable, keep replacing a variable by a rule body until only terminals are left. The strings you can reach are the <b>language</b>.</li>
+<li>A <b>parse tree</b> records which rule replaced which variable. Its leaves, read left to right, are the <b>yield</b>.</li>
+<li><b>Design by pairs:</b> to make two things equal, create them in the same rule, from the middle out: <code>S → aSb | ε</code>.</li>
+<li><b>Design by parts:</b> concatenation = <code>S → XY</code>, union = <code>S → X | Y</code> (with different variables), "anything" = <code>X → 0X | 1X | ε</code>.</li>
+<li><b>Ambiguous grammar</b> = some string has two different parse trees (two leftmost derivations). It is a property of the <i>grammar</i>. Some languages are inherently ambiguous: every grammar for them is.</li>
+<li>Always <b>test</b> a design on short strings, both ways: strings that must be in, and strings that must be out.</li>
+</ol></div>
+
+<h2>1. A story: the form letter</h2>
+<p>You have a form letter with blanks: <i>"Dear ⟨NAME⟩, your order of ⟨ITEM⟩ has shipped."</i> A rule says what a blank may be replaced by: <i>⟨NAME⟩ → Asha</i>. You start with one big blank and keep filling blanks. When no blank is left, you have a finished letter.</p>
+<p>A grammar is exactly that, with the finished letter being a string. The blanks are called <b>variables</b>. Here are two rules and one blank, <code>S</code>:</p>
+<div class="gram"><div>S → aSb | ε</div></div>
+<p>Read it as: "an S may become <code>a S b</code>, or may become nothing." Press Play and watch <code>S</code> grow into <code>aaabbb</code>. The picture on the right of each line is the <b>parse tree</b>; orange letters are blanks not yet filled.</p>
+<div id="d1"></div>
+<p>Every <code>a</code> was created together with its <code>b</code>, from the outside in. That is how a grammar <b>counts</b>: the pairs are born together. A DFA cannot do this; a grammar does it for free.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: variables, terminals, rules</h3>
+<table class="mat"><tr><th>Word</th><th>Plain meaning</th><th>Written as</th></tr>
+<tr><td>variable (nonterminal)</td><td>a blank still to fill</td><td>capital letters: S, A, B</td></tr>
+<tr><td>terminal</td><td>a real symbol of the final string</td><td>a, b, 0, 1, ( )</td></tr>
+<tr><td>rule (production)</td><td>"this blank may become this body"</td><td><code>A → body</code>. The body is any mix of variables and terminals, or ε.</td></tr>
+<tr><td>start variable</td><td>the first blank</td><td>S, the left side of the first rule</td></tr></table>
+<p>The sign <code>|</code> means "or": <code>S → aSb | ε</code> is two rules written on one line.</p>
+
+<h3>Idea 2: a derivation</h3>
+<p>One step <b>⇒</b> replaces one variable using one rule. A <b>derivation</b> is a chain of steps from S to a string of terminals: <code>S ⇒ aSb ⇒ aaSbb ⇒ aabb</code>. The <b>language</b> L(G) is the set of all terminal strings you can reach. In the long form: <code>w ∈ L(G)</code> iff <code>S ⇒* w</code> (⇒* = zero or more steps).</p>
+
+<h3>Idea 3: the formal definition</h3>
+<div class="def"><dl><dt>Context-free grammar (Sipser)</dt><dd>A 4-tuple <b>G = (V, Σ, R, S)</b>: <b>V</b> a finite set of variables, <b>Σ</b> a finite set of terminals (disjoint from V), <b>R</b> a finite set of rules <code>A → w</code> with <code>A ∈ V</code> and <code>w ∈ (V ∪ Σ)*</code>, and <b>S ∈ V</b> the start variable.</dd></dl></div>
+<p>HMU writes <code>(V, T, P, S)</code>: T for terminals, P for productions. Same thing.</p>
+
+<h3>Idea 4: parse trees, leftmost and rightmost</h3>
+<p>If two variables are waiting, which do you fill first? The <b>order</b> does not change the result, only the diary of what you did. Two standard orders:</p>
+<ul><li><b>Leftmost derivation:</b> always replace the leftmost variable.</li><li><b>Rightmost derivation:</b> always replace the rightmost variable.</li></ul>
+<p>The <b>parse tree</b> forgets the order and keeps only the "who made whom". Root = S. A node with a variable A has children = the body of the rule used. Leaves are terminals (or ε). Read the leaves left to right: that is the <b>yield</b>.</p>
+<div class="key"><p><b>One tree = one leftmost derivation = one rightmost derivation.</b> Many derivation orders, one tree. This is why ambiguity is defined with trees (or leftmost derivations), not with plain derivations.</p></div>
+<p>In the figure of section 1 the leaves are <code>a a a b b b</code>, the yield, and the root is S. Interior nodes are always variables.</p>
+
+<h3>Idea 5: why "context-free"?</h3>
+<p>The left side of every rule is a <b>single variable</b>. The rule <code>A → w</code> may be used wherever A appears, <b>no matter which symbols are next to it</b>. A rule that needs company ("rewrite A only when a stands left of it": <code>aA → ab</code>) would be <b>context-sensitive</b>.</p>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q3(c) · 7 marks, 2021-22 Q1(e) · 3 marks, 2024-25 Q3 · 15 marks</div>
+<div class="exam-q"><p>Why are context-free grammars called "context-free"? Explain with examples. Define context-sensitive and unrestricted grammars and state the Chomsky hierarchy.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Context-free.</b> Every rule has the form <code>A → w</code> with a single variable on the left. A can be replaced by w in any sentential form, whatever symbols stand around it. Example: in <code>S → aSb | ε</code>, the S in <code>aaSbb</code> can become <code>aSb</code> even though it sits between a's and b's. The context (the neighbours) plays no role.</p>
+<p><b>Context-sensitive.</b> Rules <code>αAβ → αγβ</code> (γ not empty): A may be replaced by γ only in the context α…β. Example: <code>aA → ab</code> rewrites A only after an a. (Equivalently: rules whose right side is not shorter than the left.)</p>
+<p><b>Unrestricted.</b> Rules <code>α → β</code> with any strings, α containing at least one variable.</p>
+<div class="tbl"><table class="mat"><tr><th>Type</th><th>Grammar</th><th>Machine</th><th>Example</th></tr>
+<tr><td>3</td><td>regular</td><td>DFA / NFA</td><td>(ab)*</td></tr>
+<tr><td>2</td><td>context-free</td><td>PDA</td><td>aⁿbⁿ</td></tr>
+<tr><td>1</td><td>context-sensitive</td><td>linear-bounded TM</td><td>aⁿbⁿcⁿ</td></tr>
+<tr><td>0</td><td>unrestricted</td><td>Turing machine</td><td>the halting language</td></tr></table></div>
+<p>Each class contains the one below it: regular ⊂ context-free ⊂ context-sensitive ⊂ recursive ⊂ recursively enumerable = type 0.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q12(a) · 7 marks</div>
+<div class="exam-q"><p>Distinguish a language from a grammar.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>A <b>language</b> is a set of strings. A <b>grammar</b> is a finite list of rules that <b>describes</b> such a set. One language has many grammars (<code>S → aSb | ε</code> and <code>S → aSb | aTb ...</code> can describe the same set). A grammar defines exactly one language, L(G). So "ambiguous" can describe a grammar; for a language, only the stronger "inherently ambiguous" makes sense (section 5).</p>
+</div></details></div>
+
+<h2>3. How to design a grammar</h2>
+<p>Do not guess rules. Use the five moves below. Each is a tiny story.</p>
+<h3>Move 1: pairs born together</h3>
+<p>To force two counts equal, make both symbols in <b>one rule</b>, nested from the middle out: <code>S → aSb | ε</code> gives aⁿbⁿ. If the pairs sit at different ends, the same trick works: <code>S → aSc | aBc</code> pairs the first a with the last c, with a free middle.</p>
+<h3>Move 2: parts side by side (concatenation)</h3>
+<p>If the language is "this part, then that part", give each part its own variable and write <code>S → XY</code>. For aⁿbⁿcᵐ: <code>S → XC</code>, <code>X → aXb | ab</code>, <code>C → cC | c</code>.</p>
+<h3>Move 3: either-or (union)</h3>
+<p>For "L₁ or L₂" use <code>S → P | Q</code>, where P generates L₁ and Q generates L₂. <b>Use different variable names in the two halves</b>, or the halves will mix.</p>
+<h3>Move 4: "anything goes"</h3>
+<p><code>X → 0X | 1X | ε</code> generates every string over {0,1}. Use it for the parts of the string you do not care about. "At least three 1s" is <code>S → X1X1X1X</code>: anything, a 1, anything, a 1, anything, a 1, anything.</p>
+<h3>Move 5: equal counts in any order</h3>
+<p>For "equal number of 0s and 1s" (not nested, any order) the first 0 may meet its 1 much later. Two standard answers:</p>
+<ul><li><code>S → 0S1S | 1S0S | ε</code>: a 0, then a balanced stretch, then its matching 1, then the rest.</li>
+<li><code>S → SS | 0S1 | 1S0 | ε</code>: wrap, or glue two balanced strings. (Ambiguous, but shorter to see. Ambiguity does not matter unless the question asks.)</li></ul>
+<div class="recipe"><h4>Recipe · CFG design</h4><ol>
+<li><b>Say in words</b> what must match what. Pairs to match: nest them with one rule.</li>
+<li><b>Split the language</b> into independent parts (concatenation) or into cases (union). Give each part its own variable, and write a one-line meaning for each variable.</li>
+<li><b>Write the rules</b>, bottom up: the small parts first, then S.</li>
+<li><b>Test</b> three strings that must be generated, and three that must not: the empty string, the shortest string, and a string that breaks the order or the count.</li>
+<li>If the question asks "explain": write the meaning of each variable. Rules alone lose marks.</li></ol></div>
+
+<h2>4. Worked designs from past papers</h2>
+<div class="exam"><div class="exam-src">TF 2022-23 Q5(i), 2019-20 Q5(i) · 7-8 marks</div>
+<div class="exam-q"><p>Give a CFG for balanced parentheses over {(, )}. Strings such as <code>(()())</code>, <code>((()))</code> and ε are in; <code>((())</code>, <code>())</code> and <code>)()(</code> are out.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> A nonempty balanced string starts with <code>(</code>. That bracket has a partner <code>)</code>. Inside the pair, the string is balanced; after the pair, the rest is balanced.</p>
+<div class="gram"><div>S → (S)S | ε</div></div>
+<p>Derivation of <code>(()())</code>. Check each step: the outer pair has the whole <code>()()</code> inside and nothing after it.</p>
+<div id="d2"></div>
+<p>Why the bad strings fail: every rule creates "(" and ")" together, so counts are equal, and the ")" is always created to the right of its "(", so a prefix never has more ")" than "(". <code>((())</code> has unequal counts; <code>)()(</code> starts with ")" which no rule can produce first.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q5, Jan 2020 Q5, 2019-20 Q5(ii) · 15 marks</div>
+<div class="exam-q"><p>Give CFGs over {0,1} for: (a) equal numbers of 0s and 1s; (b) at least three 1s; (c) at least one 0 and at least one 1.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>(a)</b> <code>S → 0S1S | 1S0S | ε</code>. Meaning: S generates exactly the strings with equal 0s and 1s. A nonempty one starts with 0 or 1; say 0. Cut at the first place where the count returns to zero: that symbol is a 1, the stretch between is balanced, and the rest is balanced. That is <code>0 S 1 S</code>. Test: <code>01</code>, <code>0110</code>, <code>1001</code> in; <code>0</code>, <code>011</code> out.</p>
+<p><b>(b)</b> <code>S → X1X1X1X</code>, <code>X → 0X | 1X | ε</code>. X is "any string". The three 1s are pinned down; everything around them is free. Test: <code>111</code> and <code>0101011</code> are in; <code>01010</code> (two 1s) and ε are out.</p>
+<p><b>(c)</b> <code>S → X0X1X | X1X0X</code>, <code>X → 0X | 1X | ε</code>. A string with both symbols has a 0 before some 1, or a 1 before some 0 (or both); the two rules cover both orders. Out: ε, <code>000</code>, <code>1111</code>.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q12(c) · 18 marks</div>
+<div class="exam-q"><p>Give a CFG for the strings over {a, b, c} with n<sub>a</sub> + n<sub>b</sub> = n<sub>c</sub>. Explain your design.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> Treat a and b as one kind of symbol ("up") and c as the other ("down"). The number of ups equals the number of downs, in any order. That is exactly Move 5 with <code>0 ∈ {a, b}</code> and <code>1 = c</code>.</p>
+<div class="gram"><div>S → aSc | bSc | cSa | cSb | SS | ε</div></div>
+<p><b>Meaning.</b> S generates strings with n<sub>a</sub> + n<sub>b</sub> = n<sub>c</sub>. The rules <code>aSc</code>, <code>bSc</code>, <code>cSa</code>, <code>cSb</code> add one up and one down around a balanced middle. <code>SS</code> glues two balanced strings (so <code>ca·ac</code>, two balanced pieces side by side, is generated). <code>ε</code> ends the recursion. Another correct version: <code>S → aScS | bScS | cSaS | cSbS | ε</code>.</p>
+<p><b>Why it is complete.</b> Take any such nonempty string. Look at its first symbol and the first point where the up/down balance returns to zero. If this happens only at the end, the string is first symbol + balanced middle + last symbol: one of the four wrap rules. Otherwise cut there: two shorter balanced strings, glued by <code>SS</code>. <b>Test:</b> <code>ac</code>, <code>ca</code>, <code>abcc</code>, <code>cabc</code> in; <code>a</code>, <code>cc</code>, <code>ab</code> out.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q10(c) · 13 marks</div>
+<div class="exam-q"><p>Give a CFG for <code>{ aⁿ bᵐ cⁿ : n, m ≥ 1 }</code> and draw the parse tree for <code>aabbbcc</code>.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> The a's pair with the c's (Move 1) around a free middle of at least one b (Move 4, with ≥ 1).</p>
+<div class="gram"><div>S → aSc | aBc</div><div>B → bB | b</div></div>
+<p><b>Meaning.</b> S: a's and c's in matching numbers around a block of b's. B: one or more b's. The derivation S ⇒ aSc ⇒ aaBcc ⇒ aabBcc ⇒ aabbBcc ⇒ aabbbcc, and the tree:</p>
+<div id="d3"></div>
+<p>Yield, left to right: a a b b b c c = <code>aabbbcc</code>. n = 2, m = 3.</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2021-22 Q2(d) · 15 marks</div>
+<div class="exam-q"><p>Design a CFG for <code>{ aⁱ bʲ cᵏ : i ≠ j + k, i, j, k ≥ 0 }</code>. Explain the design idea before the rules; rules alone are insufficient.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea: split "≠" into "&gt;" or "&lt;", and "&lt;" into two cases.</b> A grammar cannot compare directly; it can only build matched pairs. So express each case as pairs plus a free leftover.</p>
+<ol>
+<li><b>i &gt; j + k.</b> Pair every c with an a (outer), pair every b with an a (inner), and leave at least one a over: <code>aᵏ · aʲ · a⁺ · bʲ · cᵏ</code>.</li>
+<li><b>i &lt; j + k, with j &gt; i.</b> Pair each a with a b, then there are extra b's (at least one), and any number of c's: <code>aⁱ bⁱ · b⁺ · c*</code>.</li>
+<li><b>i &lt; j + k, with j ≤ i.</b> Then k must exceed the a's left after pairing with b's. Pair a's with b's inside, pair the remaining a's with c's outside, and leave at least one extra c: <code>aᵖ · aʲbʲ · cᵖ · c⁺</code>.</li>
+</ol>
+<p>Every (i, j, k) with i &lt; j + k is covered: if j &gt; i case 2 applies; if j ≤ i put p = i − j, then k &gt; p, so at least one extra c.</p>
+<div class="gram"><div>S → P | Q | R</div><div>X → aXb | ε&nbsp;&nbsp;&nbsp;(aʲbʲ)</div><div>P → aPc | T&nbsp;&nbsp;&nbsp;(pairs a…c, then T)</div><div>T → aTb | A&nbsp;&nbsp;&nbsp;(pairs a…b, then at least one extra a)</div><div>A → aA | a</div><div>Q → XBC&nbsp;&nbsp;&nbsp;(aⁱbⁱ, then b⁺, then c*)</div><div>B → bB | b</div><div>C → cC | ε</div><div>R → aRc | XD&nbsp;&nbsp;&nbsp;(a…c pairs around aʲbʲ, then at least one extra c)</div><div>D → cD | c</div></div>
+<p>Test with <code>aab</code> (i=2, j=1, k=0: 2 &gt; 1, case 1), <code>bc</code> (case 2), <code>aac</code> (i=2, j=0, k=1: 2 &gt; 1, case 1), <code>acc</code> (i=1, j=0, k=2: case 3). And the out-strings <code>ab</code>, <code>ac</code>, <code>aabc</code> and ε (all have i = j + k) must fail.</p>
+</div></details></div>
+
+<h2>5. Ambiguity</h2>
+<h3>Idea 6: one string, two trees</h3>
+<p>A grammar is <b>ambiguous</b> if some string has <b>two different parse trees</b> (equivalently, two different leftmost derivations). Think of a sentence with two readings. The classic: <code>E → E+E | E*E | (E) | a</code> and the string <code>a+a*a</code>. Does it mean <i>a + (a·a)</i> or <i>(a + a)·a</i>? Both trees are legal:</p>
+<div style="text-align:center">
+<span id="amb1"></span><span id="amb2"></span>
+</div>
+<p>The two trees have different meanings (2 + 3·4 is 14 or 20). A compiler needs one.</p>
+
+<h3>Idea 7: derivation, grammar, language: three different words</h3>
+<div class="tbl"><table class="mat">
+<tr><th>Word</th><th>What it is about</th><th>Meaning</th></tr>
+<tr><td>ambiguous <b>string</b> (w.r.t. G)</td><td>one string</td><td>it has ≥ 2 parse trees in G</td></tr>
+<tr><td>ambiguous <b>grammar</b></td><td>the grammar</td><td>at least one string has ≥ 2 parse trees</td></tr>
+<tr><td><b>inherently ambiguous language</b></td><td>the language</td><td><b>every</b> grammar for it is ambiguous</td></tr>
+</table></div>
+<p>A derivation by itself is never "ambiguous": two different <i>orders</i> that give the <b>same tree</b> are not ambiguity. Only different trees count. A language is not ambiguous just because one grammar for it is: you can often find another, unambiguous grammar.</p>
+
+<h3>Idea 8: removing ambiguity by layers</h3>
+<p>Force the structure into layers: the weakest operator on the top layer, the strongest at the bottom, and make each layer left-recursive.</p>
+<div class="gram"><div>E → E+T | T&nbsp;&nbsp;&nbsp;(sums of terms)</div><div>T → T*F | F&nbsp;&nbsp;&nbsp;(products of factors)</div><div>F → (E) | a&nbsp;&nbsp;&nbsp;(atoms and brackets)</div></div>
+<p>Now <code>a+a*a</code> has exactly one tree: * binds tighter than +, because a product lives lower in the tree than a sum. Left recursion makes <code>a+a+a</code> group as <code>(a+a)+a</code>.</p>
+<span id="amb3"></span>
+<p><b>Warning.</b> There is no algorithm that removes ambiguity in general (it is undecidable to even test it). In an exam you remove it by layering, or by rewriting a specific rule.</p>
+
+<div class="exam"><div class="exam-src">TF 2017-18 Q6, 2012-13 Q5(a), 2006-07 Q7 · 7-10 marks</div>
+<div class="exam-q"><p>Show that <code>E → E+E | E*E | (E) | a</code> is ambiguous by giving two parse trees for a string. Then remove the ambiguity.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Ambiguous.</b> The string <code>a+a*a</code> has two leftmost derivations:</p>
+<p>(1) <code>E ⇒ E+E ⇒ a+E ⇒ a+E*E ⇒ a+a*E ⇒ a+a*a</code>, tree 1 = a + (a·a).<br>(2) <code>E ⇒ E*E ⇒ E+E*E ⇒ a+E*E ⇒ a+a*E ⇒ a+a*a</code>, tree 2 = (a+a) · a.</p>
+<p>Draw both trees (figure above). Two trees, one string, so the grammar is ambiguous.</p>
+<p><b>Fix.</b> The layered grammar <code>E → E+T | T; T → T*F | F; F → (E) | a</code> generates the same language. In it every sum is built above every product, so <code>a+a*a</code> has one tree. State the two reasons: <i>precedence</i> (layers) and <i>left associativity</i> (left recursion).</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2023-24 Q5 · 15 marks</div>
+<div class="exam-q"><p>Design a CFG for <code>{ aⁱ bʲ cᵏ : i = j or i = k, i, j, k ≥ 1 }</code>. Show ambiguity using two different parse trees for some string.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> Two cases (union). Case i = j: the a's pair with the b's, then any c's. Case i = k: the a's pair with the c's around a block of b's.</p>
+<div class="gram"><div>S → P | Q</div><div>P → XC&nbsp;&nbsp;&nbsp;(aⁿbⁿ cᵏ)</div><div>X → aXb | ab</div><div>C → cC | c</div><div>Q → aQc | aBc&nbsp;&nbsp;&nbsp;(aⁿ bʲ cⁿ)</div><div>B → bB | b</div></div>
+<p><b>Ambiguity.</b> Take <code>aabbcc</code> (i = j = k = 2). It is generated by both P and Q:</p>
+<div style="text-align:center"><span id="amb4"></span><span id="amb5"></span></div>
+<p>Two trees for one string, so the grammar is ambiguous. (Any string aⁿbⁿcⁿ does it.)</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2022-23 Q6, Jan 2020 Q6 · 15 marks</div>
+<div class="exam-q"><p>Give a CFG for <code>{ aⁿbⁿcᵐdᵐ : n, m ≥ 1 } ∪ { aⁿbᵐcᵐdⁿ : n, m ≥ 1 }</code>. Show ambiguity with two parse trees for some string.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<div class="gram"><div>S → P | Q</div><div>P → XY&nbsp;&nbsp;&nbsp;(aⁿbⁿ then cᵐdᵐ)</div><div>X → aXb | ab</div><div>Y → cYd | cd</div><div>Q → aQd | aZd&nbsp;&nbsp;&nbsp;(a…d pairs around bᵐcᵐ)</div><div>Z → bZc | bc</div></div>
+<p><b>Ambiguity.</b> <code>abcd</code> (n = m = 1) lies in both parts:</p>
+<div style="text-align:center"><span id="amb6"></span><span id="amb7"></span></div>
+<p>Also true: this language is a textbook <b>inherently ambiguous</b> language. Every grammar for it must be ambiguous, because the strings aⁿbⁿcⁿdⁿ are in both halves and any grammar must generate them by both pairings. (You are not asked to prove it.)</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2021-22 Q4(c) · 9 marks</div>
+<div class="exam-q"><p>For <code>{ aⁱbʲcᵏ : i = j or j = k }</code>, A. B. Sloppy proposes: (i) <code>S → aSb | bSc | aS | Sc | ε</code>. (ii) <code>S₀ → S₁ | S₃; S₁ → aS₁bS₂c | ε; S₂ → S₂c | ε; S₃ → aS₄bS₃c | ε; S₄ → aS₄ | ε</code>. Do these have flaws?</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Always test a proposed grammar with a derivation that breaks the rules.</b></p>
+<p><b>(i) Flawed, in two ways.</b> <i>Order:</i> <code>S ⇒ bSc ⇒ baSbc ⇒ babc</code>. The string <code>babc</code> is not even of the form a*b*c*. <i>Counts:</i> <code>S ⇒ aS ⇒ aSc ⇒ ac</code>: i = 1, j = 0, k = 1, so neither i = j nor j = k, yet the string is generated.</p>
+<p><b>(ii) Flawed.</b> <code>S₁ → aS₁bS₂c</code> puts a c between b's. With inner <code>S₁ ⇒ abc</code> (both S₁ → ε and S₂ → ε), <code>S₁ ⇒ a(abc)bc = aabcbc</code>, again not of the form a*b*c*. S₃ has the same problem.</p>
+<p><b>A correct grammar:</b> <code>S → XC | AY</code>, <code>X → aXb | ε</code>, <code>C → cC | ε</code>, <code>A → aA | ε</code>, <code>Y → bYc | ε</code>. XC makes aⁿbⁿc*, AY makes a*bⁿcⁿ, and in both the blocks come in the right order.</p>
+</div></details></div>
+
+<h2>Exam mode</h2>
+<p>CFG design and ambiguity are on <b>every</b> paper (7 of 7), usually 15 marks: "design a CFG for L, and show ambiguity with two parse trees." The recipe is always the same, so rehearse it.</p>
+<div class="write"><h4>What to write · design a CFG</h4><ol>
+<li>One sentence: what is paired with what; how the language splits into parts or cases.</li>
+<li>The rules, with a <b>one-line meaning for every variable</b>.</li>
+<li>Two or three test strings in, two out, traced quickly with a derivation.</li>
+</ol></div>
+<div class="write"><h4>What to write · show a grammar is ambiguous</h4><ol>
+<li>Pick <b>one string</b> and say why it is in the language.</li>
+<li>Draw <b>two different parse trees</b> (or write two different leftmost derivations) for that same string. Check the yields.</li>
+<li>Conclude: "one string, two parse trees, therefore ambiguous."</li></ol></div>
+<div class="write"><h4>What to write · parse tree question</h4><ol>
+<li>Write the derivation first (leftmost), one rule per line.</li>
+<li>Draw the tree: S at the root, children = the body of each rule used, ε as a leaf if used.</li>
+<li>Read the leaves left to right and show they spell the requested string.</li></ol></div>
+
+<h2>Test it yourself</h2>
+<p>This is the grammar for "i = j or i = k" (i, j, k ≥ 1). Predict, then test: <code>abc</code>, <code>aabbcc</code> (both ways, so 2 trees), <code>aabcc</code>, <code>aabbc</code>, <code>abbc</code>, <code>aabbbcc</code> (only the second way). Then try strings that should fail: <code>aabc</code>, <code>cab</code>.</p>
+<div id="try1"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Rules only, no explanation.</b> "Explain your design" means the meaning of every variable.</li>
+<li><b>Mixing variables in a union.</b> <code>S → S₁ | S₂</code> with shared helper variables mixes the two languages. Give each half its own variables.</li>
+<li><b>Order wrong.</b> A rule like <code>S → aS | Sc</code> lets a's appear after c's. Test one string that breaks the order.</li>
+<li><b>Forgetting the empty string</b> or the "n ≥ 1" bound: <code>S → aSb | ε</code> allows n = 0, <code>S → aSb | ab</code> does not.</li>
+<li><b>Calling a derivation ambiguous.</b> Two derivation orders for the same tree are fine. You need two different trees.</li>
+<li><b>Two trees for two different strings</b> is not ambiguity. It must be the same string.</li>
+<li><b>Tree with a variable leaf.</b> Every leaf must be a terminal (or ε); finish the derivation.</li>
+<li><b>Saying a language is ambiguous</b> because your grammar is. Only "inherently ambiguous" applies to languages.</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>Grammar = variables + terminals + rules + start. Derivation: replace a variable by a rule body until only terminals remain.</li>
+<li>Parse tree: root S, internal nodes variables, leaves the yield. One tree = one leftmost derivation.</li>
+<li>Design: pairs from the middle (<code>aSb</code>), parts by concatenation (<code>XY</code>), cases by union (<code>P | Q</code>, different variables), "anything" (<code>X → 0X | 1X | ε</code>).</li>
+<li>Equal counts in any order: <code>S → 0S1S | 1S0S | ε</code>. "≠" = split into two or three cases of "&gt;" and "&lt;".</li>
+<li>Ambiguous grammar = a string with two parse trees. Inherently ambiguous language = every grammar is. Remove ambiguity by layers (precedence) and left recursion (associativity).</li>
+<li>Explain every variable; test short strings both ways; for ambiguity draw two trees for one string.</li>
+</ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+derive('#d1', 'S -> aSb | ε', ['S->aSb', 'S->aSb', 'S->aSb', 'S->ε']);
+derive('#d2', 'S -> (S)S | ε', ['S->(S)S', 'S->(S)S', 'S->ε', 'S->(S)S', 'S->ε', 'S->ε', 'S->ε']);
+derive('#d3', 'S -> aSc | aBc; B -> bB | b', ['S->aSc', 'S->aBc', 'B->bB', 'B->bB', 'B->b']);
+const AMB = 'E -> E+E | E*E | (E) | a';
+parseTree('#amb1', AMB, ['E->E+E', 'E->a', 'E->E*E', 'E->a', 'E->a'], { title: 'Tree 1: a + (a·a)' });
+parseTree('#amb2', AMB, ['E->E*E', 'E->E+E', 'E->a', 'E->a', 'E->a'], { title: 'Tree 2: (a + a) · a' });
+parseTree('#amb3', 'E -> E+T | T; T -> T*F | F; F -> (E) | a', ['E->E+T', 'E->T', 'T->F', 'F->a', 'T->T*F', 'T->F', 'F->a', 'F->a'], { title: 'Layered grammar: the only tree for a+a*a' });
+const IJK = 'S -> P | Q; P -> XC; X -> aXb | ab; C -> cC | c; Q -> aQc | aBc; B -> bB | b';
+parseTree('#amb4', IJK, ['S->P', 'P->XC', 'X->aXb', 'X->ab', 'C->cC', 'C->c'], { title: 'Tree 1: through P (i = j)' });
+parseTree('#amb5', IJK, ['S->Q', 'Q->aQc', 'Q->aBc', 'B->bB', 'B->b'], { title: 'Tree 2: through Q (i = k)' });
+const ABCD = 'S -> P | Q; P -> XY; X -> aXb | ab; Y -> cYd | cd; Q -> aQd | aZd; Z -> bZc | bc';
+parseTree('#amb6', ABCD, ['S->P', 'P->XY', 'X->ab', 'Y->cd'], { title: 'Tree 1: through P' });
+parseTree('#amb7', ABCD, ['S->Q', 'Q->aZd', 'Z->bc'], { title: 'Tree 2: through Q' });
+tryCFG('#try1', IJK, { examples: ['abc', 'aabbcc', 'aabcc', 'aabbc', 'abbc', 'aabbbcc', 'aabc', 'cab'] });
+
+practice('#p1', { id: 'c07-1', src: 'TF 2022-23 Q5(i)', q: 'Give a CFG for balanced parentheses and show a leftmost derivation of <code>(())()</code>.',
+  steps: ['A nonempty balanced string starts with "(". What is inside its partner pair? What comes after?', 'Write the rule with three parts and ε as the base.'],
+  answer: '<p><code>S → (S)S | ε</code>. Leftmost: <code>S ⇒ (S)S ⇒ ((S)S)S ⇒ (()S)S ⇒ (())S ⇒ (())(S)S ⇒ (())()S ⇒ (())()</code>. The outer pair encloses <code>()</code>, and after it comes one more pair <code>()</code>. Each pair is created by one use of <code>(S)S</code>.</p>' });
+practice('#p2', { id: 'c07-2', src: 'TF 2009-10 Q9 · 10 marks', q: 'Give a CFG for strings over {a, b} with equal numbers of a’s and b’s. Show a leftmost derivation of <code>aabbab</code>.',
+  steps: ['Use the idea: an a, a balanced stretch, its matching b, the rest.', 'Split <code>aabbab</code> as a · (ab) · b · (ab).'],
+  answer: '<p><code>S → aSbS | bSaS | ε</code>. <code>aabbab = a (ab) b (ab)</code>. Leftmost: <code>S ⇒ aSbS ⇒ aaSbSbS ⇒ aabSbS ⇒ aabbS ⇒ aabbaSbS ⇒ aabbabS ⇒ aabbab</code>. Rules in order: aSbS, aSbS, ε, ε, aSbS, ε, ε.</p>' });
+practice('#p3', { id: 'c07-3', src: 'TF 2017-18 Q5(b), 2015-16 Q4(b), 2014-15 Q5(b)', q: 'Give CFGs over {0,1} for: (a) at least three 1s; (b) odd length with middle symbol 0; (c) the same first and last symbol.',
+  steps: ['(a) Pin down three 1s, leave "anything" between them.', '(b) Grow symmetric pairs around the middle 0: one symbol on the left and one on the right.', '(c) Cases: 0…0 and 1…1, and the one-symbol strings.'],
+  answer: '<p><b>(a)</b> <code>S → X1X1X1X; X → 0X | 1X | ε</code>.</p><p><b>(b)</b> <code>S → 0S0 | 0S1 | 1S0 | 1S1 | 0</code>. Each step adds one symbol on each side, so the middle stays in the middle and the length stays odd.</p><p><b>(c)</b> <code>S → 0X0 | 1X1 | 0 | 1; X → 0X | 1X | ε</code>. (The two one-symbol strings 0 and 1 have the same first and last symbol.)</p>' });
+practice('#p4', { id: 'c07-4', src: 'TF 2006-07 Q5 · 10 marks', q: 'Define a CFG and design one for <code>{ aᵐbⁿ : m &gt; n ≥ 1 }</code>.',
+  steps: ['Write aᵐbⁿ as aⁿbⁿ plus at least one extra a.', 'Which rule creates the extra a’s, and which creates the pairs?'],
+  answer: '<p>A CFG is a 4-tuple (V, Σ, R, S) as in Idea 3. Design: <code>S → aS | aU</code>, <code>U → aUb | ab</code>. U makes the pairs aⁿbⁿ with n ≥ 1; <code>aS</code> adds extra a’s in front; the final <code>aU</code> forces at least one extra a, so m &gt; n. Test: <code>aab</code> in; <code>ab</code>, <code>b</code>, <code>aabb</code> out.</p>' });
+practice('#p5', { id: 'c07-5', src: 'TF 2008-09 Q8(c) · 5 marks', q: 'For <code>S → aS | aSbS | ε</code>, show that <code>aab</code> has two parse trees (give two leftmost derivations).',
+  steps: ['Try starting with aS, then handle "ab" inside.', 'Try starting with aSbS where the first S makes "a".'],
+  answer: '<p>(1) <code>S ⇒ aS ⇒ aaSbS ⇒ aabS ⇒ aab</code> (rules aS, aSbS, ε, ε). (2) <code>S ⇒ aSbS ⇒ aaSbS ⇒ aabS ⇒ aab</code> (rules aSbS, aS, ε, ε). Both yield <code>aab</code>, and they use different rules at the root, so the trees differ. The grammar is ambiguous.</p>' });
+practice('#p6', { id: 'c07-6', src: 'TF 2021-22 Q4(d) · 10 marks', q: 'For a grammar of an infinite language and a string s in it, comment on the ambiguity of s and of the grammar when: (i) s has one parse tree but other strings have several; (ii) s and every other string have exactly one tree; (iii) s has more than one leftmost derivation.',
+  steps: ['A grammar is ambiguous iff SOME string has two trees.', 'One leftmost derivation corresponds to exactly one tree.'],
+  answer: '<p><b>(i)</b> s is unambiguously derived, but the grammar is <b>ambiguous</b> (another string has several trees). <b>(ii)</b> No string has two trees, so the grammar is <b>unambiguous</b> and s too. <b>(iii)</b> Leftmost derivations match trees one-to-one, so s has several trees: s is ambiguously derived and the grammar is <b>ambiguous</b> (the language may still be unambiguous through a different grammar).</p>' });
+practice('#p7', { id: 'c07-7', src: 'TF 2023-24 Q5 · 15 marks', q: 'Design a CFG for <code>{ aⁱbʲcᵏ : i = j or i = k, i, j, k ≥ 1 }</code>. Explain each variable and show ambiguity with two parse trees for a string.',
+  steps: ['Two cases: the a’s pair with the b’s, or with the c’s.', 'Which strings land in both cases?'],
+  answer: '<p><code>S → P | Q</code>; <code>P → XC</code>, <code>X → aXb | ab</code>, <code>C → cC | c</code> (P: aⁿbⁿcᵏ); <code>Q → aQc | aBc</code>, <code>B → bB | b</code> (Q: aⁿbʲcⁿ). String <code>abc</code> (or <code>aabbcc</code>): tree 1 <code>S ⇒ P ⇒ XC ⇒ abC ⇒ abc</code>, tree 2 <code>S ⇒ Q ⇒ aBc ⇒ abc</code>. Different trees, same yield: ambiguous.</p>' });
+</script>
+</body>
+</html>

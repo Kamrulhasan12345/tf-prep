@@ -1,8 +1,8 @@
 // Self-check for the CSE 211 engine: node 2-2/toc/tools/check.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL;', ctx);
-const FA = ctx.FA, PL = ctx.PL;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL; this.CF = CF; this.PDA = PDA;', ctx);
+const FA = ctx.FA, PL = ctx.PL, CF = ctx.CF, PDA = ctx.PDA;
 const acc = (spec, w) => FA.run(FA.mk(spec), w).ok;
 
 // DFA: contains 11
@@ -182,4 +182,165 @@ for (let p = 2; p <= 7; p++) { const w = PL.langs.eq.w(p); for (let i = 0; i <= 
   assert(new RegExp('^' + FA.rxToJS(FA.parseRx('a*∪b*')) + '$').test('ab') === false && new RegExp('^' + FA.rxToJS(FA.parseRx('(a∪b)*')) + '$').test('ab'));
   t('1*(01*)*', () => true, B2);
 }
+
+// ---------- Part II: context-free grammars, CNF, CYK ----------
+const strs = (alpha, n) => { let cur = [''], out = ['']; for (let i = 0; i < n; i++) { cur = cur.flatMap(w => [...alpha].map(c => w + c)); out = out.concat(cur); } return out; };
+// a grammar generates exactly the strings satisfying f (all strings over alpha up to length n); also via CYK on the CNF form
+const gen = (src, alpha, n, f, name) => { const g = CF.parse(src), cg = CF.cnf(g); assert(CF.isCNF(cg.g), name + ' is CNF');
+  for (const w of strs(alpha, n)) { assert.strictEqual(CF.cyk(cg.g, w).ok, f(w), name + ' on "' + w + '"'); assert.strictEqual(CF.trees(g, w) > 0, f(w), name + ' trees on "' + w + '"'); } };
+const nest = (w, a, b) => { let d = 0; for (const c of w) { d += c === a ? 1 : c === b ? -1 : 0; if (d < 0) return false; } return d === 0; };
+const abc = w => { const m = w.match(/^(a*)(b*)(c*)$/); return m ? [m[1].length, m[2].length, m[3].length] : null; };
+// ch 7 designs (TF 2022-23 Q5, 2017-18 Q5, Jan 2020 Q5, 2024-25 Q10c/Q12c, 2021-22 Q2d, 2023-24 Q5, 2022-23 Q6)
+gen('S -> (S)S | ε', '()', 10, w => nest(w, '(', ')'), 'balanced');
+gen('S -> 0S1S | 1S0S | ε', '01', 10, w => cnt(w, '0') === cnt(w, '1'), 'equal 0/1');
+gen('S -> SS | 0S1 | 1S0 | ε', '01', 10, w => cnt(w, '0') === cnt(w, '1'), 'equal 0/1 (SS)');
+gen('S -> X1X1X1X; X -> 0X | 1X | ε', '01', 9, w => cnt(w, '1') >= 3, 'three 1s');
+gen('S -> X0X1X | X1X0X; X -> 0X | 1X | ε', '01', 9, w => cnt(w, '0') >= 1 && cnt(w, '1') >= 1, 'a 0 and a 1');
+gen('S -> aSc | bSc | cSa | cSb | SS | ε', 'abc', 7, w => cnt(w, 'a') + cnt(w, 'b') === cnt(w, 'c'), 'na+nb=nc (SS)');
+gen('S -> aScS | bScS | cSaS | cSbS | ε', 'abc', 7, w => cnt(w, 'a') + cnt(w, 'b') === cnt(w, 'c'), 'na+nb=nc (unambiguous)');
+gen('S -> aSc | aBc; B -> bB | b', 'abc', 7, w => { const t = abc(w); return !!t && t[0] === t[2] && t[0] >= 1 && t[1] >= 1; }, 'a^n b^m c^n');
+gen('S -> P | Q; P -> XC; X -> aXb | ab; C -> cC | c; Q -> aQc | aBc; B -> bB | b', 'abc', 7, w => { const t = abc(w); return !!t && t.every(x => x >= 1) && (t[0] === t[1] || t[0] === t[2]); }, 'i=j or i=k');
+gen('S -> P | Q | R; X -> aXb | ε; P -> aPc | T; T -> aTb | A; A -> aA | a; Q -> XBC; B -> bB | b; C -> cC | ε; R -> aRc | XD; D -> cD | c', 'abc', 8, w => { const t = abc(w); return !!t && t[0] !== t[1] + t[2]; }, 'i != j+k');
+gen('S -> aS | aU; U -> aUb | ab', 'ab', 10, w => { const t = abc(w.replace(/b/g, 'c').replace(/^(a*)(c*)$/, 'a$1c$2')); const m = w.match(/^(a*)(b*)$/); return !!m && m[2].length >= 1 && m[1].length > m[2].length; }, 'a^m b^n m>n>=1');
+gen('S -> P | Q; P -> XY; X -> aXb | ab; Y -> cYd | cd; Q -> aQd | aZd; Z -> bZc | bc', 'abcd', 6, w => { const m = w.match(/^(a*)(b*)(c*)(d*)$/); if (!m) return false; const [n1, n2, n3, n4] = m.slice(1).map(x => x.length); return (n1 === n2 && n3 === n4 && n1 >= 1 && n3 >= 1) || (n1 === n4 && n2 === n3 && n1 >= 1 && n2 >= 1); }, 'anbncmdm U anbmcmdn');
+gen('S -> 0S0 | 1S1 | 0 | 1 | ε', '01', 10, w => w === [...w].reverse().join(''), 'palindromes');
+gen('E -> E+T | T; T -> T*F | F; F -> (E) | a', 'a+*()', 5, w => { // layered expression grammar = a recursive-descent check
+  let i = 0; const E = () => { if (!T()) return false; while (w[i] === '+') { i++; if (!T()) return false; } return true; };
+  const T = () => { if (!F()) return false; while (w[i] === '*') { i++; if (!F()) return false; } return true; };
+  const F = () => { if (w[i] === 'a') { i++; return true; } if (w[i] === '(') { i++; if (!E()) return false; if (w[i] !== ')') return false; i++; return true; } return false; };
+  return E() && i === w.length; }, 'expressions');
+// ambiguity: counts of parse trees
+assert.strictEqual(CF.trees('E -> E+E | E*E | (E) | a', 'a+a*a'), 2);
+assert.strictEqual(CF.trees('E -> E+E | E*E | (E) | a', 'a+a'), 1);
+assert.strictEqual(CF.trees('E -> E+T | T; T -> T*F | F; F -> (E) | a', 'a+a*a'), 1);
+assert.strictEqual(CF.trees('E -> E+T | T; T -> T*F | F; F -> (E) | a', 'a+a+a'), 1);
+assert.strictEqual(CF.trees('S -> AB | C; A -> aAb | ab; B -> cB | c; C -> aCc | aDc; D -> bD | b', 'abc'), 2);
+assert.strictEqual(CF.trees('S -> AB | C; A -> aAb | ab; B -> cB | c; C -> aCc | aDc; D -> bD | b', 'aabbcc'), 2);
+assert.strictEqual(CF.trees('S -> AB | C; A -> aAb | ab; B -> cB | c; C -> aCc | aDc; D -> bD | b', 'aabbc'), 1);
+assert(CF.trees('S -> aS | aSbS | ε', 'aab') >= 2);
+assert.strictEqual(CF.trees('S -> P | Q; P -> XC; X -> aXb | ab; C -> cC | c; Q -> aQc | aBc; B -> bB | b', 'aabbcc'), 2);
+assert.strictEqual(CF.trees('S -> P | Q; P -> XC; X -> aXb | ab; C -> cC | c; Q -> aQc | aBc; B -> bB | b', 'aabcc'), 1);
+assert.strictEqual(CF.trees('S -> P | Q; P -> XY; X -> aXb | ab; Y -> cYd | cd; Q -> aQd | aZd; Z -> bZc | bc', 'abcd'), 2);
+// derivations and parse trees
+{ const d = CF.derive('S -> aSb | ε', ['S->aSb', 'S->aSb', 'S->aSb', 'S->ε']); assert(d.done); assert.strictEqual(d.yield, 'aaabbb'); assert.strictEqual(d.steps.map(s => s.form).join(' '), 'S aSb aaSbb aaaSbbb aaabbb');
+  const e = CF.derive('S -> aSbS | bSaS | ε', ['S->aSbS', 'S->aSbS', 'S->ε', 'S->ε', 'S->aSbS', 'S->ε', 'S->ε']); assert.strictEqual(e.yield, 'aabbab'); assert.strictEqual(e.steps[3].form, 'aabSbS');
+  const r = CF.derive('S -> aSbS | bSaS | ε', ['S->aSbS', 'S->ε', 'S->aSbS', 'S->ε', 'S->ε'], 'right'); assert.strictEqual(r.yield, 'aabb'); assert.strictEqual(r.steps[2].form, 'aSb'); assert.strictEqual(r.steps[3].form, 'aaSbSb');
+  assert.throws(() => CF.derive('S -> aSb | ε', ['S->bSa']));
+  const t = CF.derive('S -> aSc | aBc; B -> bB | b', ['S->aSc', 'S->aBc', 'B->bB', 'B->bB', 'B->b']); assert.strictEqual(t.yield, 'aabbbcc'); }
+// CNF conversion: TF 2021-22 Q5, 2017-18 Q7, 2016-17 Q6(b), 2008-09 Q2
+{ const has1 = w => w.includes('1');
+  gen('S -> A1A | B; A -> 0A | 1A | ε; B -> 1', '01', 7, has1, '21-22 Q5');
+  gen('S -> A1A | B; A -> 0A | 1A | ε; D -> 00', '01', 7, has1, '17-18 Q7');
+  const c = CF.cnf('S -> A1A | B; A -> 0A | 1A | ε; D -> 00'); assert(CF.cyk(c.g, '01101').ok);
+  assert.strictEqual(c.steps.map(s => s.id).join(), 'orig,start,eps,unit,useless,term,long');
+  assert.strictEqual(CF.show(c.steps[4].g).join(' / '), 'S0 → A1A | A1 | 1A | 1 / A → 0A | 0 | 1A | 1');
+  const k = CF.cnf('A -> BAB | B | ε; B -> 00 | ε'); assert(k.g.rules.some(r => r[0] === k.g.start && r[1].length === 0));
+  gen('A -> BAB | B | ε; B -> 00 | ε', '0', 9, w => w.length % 2 === 0, '16-17 Q6(b)');
+  const h = CF.cnf('S -> ASB | ε; A -> aAS | a; B -> SbS | A | bb'); assert(CF.isCNF(h.g));
+  for (const w of strs('ab', 7)) assert.strictEqual(CF.cyk(h.g, w).ok, CF.trees('S -> ASB | ε; A -> aAS | a; B -> SbS | A | bb', w) > 0, '08-09 Q2 ' + w); }
+// CYK tables quoted in the solved book (CT-3 grammar, TF 2023-24 Q6, 2019-20 Q7, Jan 2020 Q7, 2022-23 Q7)
+{ const G = 'S -> BZ | CY | ZZ | YY; B -> ZA; C -> YA; A -> ZA | YA | 0 | 1; Z -> 0; Y -> 1', g = CF.parse(G); assert(CF.isCNF(g));
+  const tab = w => { const c = CF.cyk(g, w); return c.T.slice(1).map(row => row.map(x => x.slice().sort().join('')).join(' ')); };
+  assert.strictEqual(tab('0010').join('/'), ['AZ AZ AY AZ', 'ABS AB AC', 'AB ABS', 'ABS'].join('/'));
+  assert.strictEqual(tab('01100').join('/'), ['AZ AY AY AZ AZ', 'AB ACS AC ABS', 'AB AC AC', 'ABS AC', 'ABS'].join('/'));
+  assert.strictEqual(tab('10011').join('/'), ['AY AZ AZ AY AY', 'AC ABS AB ACS', 'AC AB AB', 'ACS AB', 'ACS'].join('/'));
+  for (const [w, ok] of [['1011', true], ['0010', true], ['01100', true], ['10011', true], ['01', false], ['0', false], ['1010', false]]) assert.strictEqual(CF.cyk(g, w).ok, ok, 'CT3 ' + w);
+  gen(G, '01', 8, w => w.length >= 2 && w[0] === w[w.length - 1], 'CT3 language');
+  const H = 'S -> AB | AY | YA | 1; A -> ZA | YA | 0 | 1; B -> YA; Z -> 0; Y -> 1'; assert(CF.isCNF(CF.parse(H)));
+  assert(CF.cyk(CF.parse(H), '0100').ok); assert.strictEqual(CF.cyk(CF.parse(H), '0100').T[4][0].join(), 'S,A');
+  gen(H, '01', 8, w => w.includes('1'), '22-23 Q7 language'); }
+
+// ---------- Part II: pushdown automata ----------
+{ const P = s => PDA.mk(s), A = (m, w) => PDA.accepts(m, w);
+  const anbn = P({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→a-> q1; q1 -ε,ε→ε-> q2; q2 -b,a→ε-> q2; q2 -ε,$→ε-> q3' });
+  for (const w of strs('ab', 8)) assert.strictEqual(A(anbn, w), /^(a*)(b*)$/.test(w) && cnt(w, 'a') === cnt(w, 'b'), 'a^n b^n ' + w);
+  const pal = P({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -0,ε→0 | 1,ε→1-> q1; q1 -ε,ε→ε | 0,ε→ε | 1,ε→ε-> q2; q2 -0,0→ε | 1,1→ε-> q2; q2 -ε,$→ε-> q3' });
+  for (const w of strs('01', 9)) assert.strictEqual(A(pal, w), w === [...w].reverse().join(''), 'pal ' + w);
+  const wcw = P({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→a | b,ε→b-> q1; q1 -c,ε→ε-> q2; q2 -a,a→ε | b,b→ε-> q2; q2 -ε,$→ε-> q3' });
+  for (const w of strs('abc', 7)) assert.strictEqual(A(wcw, w), /^[ab]*c[ab]*$/.test(w) && w.split('c')[0] === [...w.split('c')[1]].reverse().join(''), 'wcw ' + w);
+  assert(A(wcw, 'bbcbb')); assert.strictEqual(PDA.run(wcw, 'bbcbb').path.length, 1 + 1 + 2 + 1 + 2 + 1);
+  // TF 2024-25 Q1: a^i b^j c^k with j = i + k
+  const jik = P({ start: 'q0', accept: 'q5', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→a-> q1; q1 -ε,ε→ε-> q2; q2 -b,a→ε-> q2; q2 -ε,$→$-> q3; q3 -b,ε→b-> q3; q3 -c,b→ε-> q4; q4 -c,b→ε-> q4; q3 -ε,$→ε-> q5; q4 -ε,$→ε-> q5' });
+  for (const w of strs('abc', 8)) { const t = abc(w); assert.strictEqual(A(jik, w), !!t && t[1] === t[0] + t[2], 'j=i+k ' + w); }
+  // TF 2022-23 Q8: i = j or i = k (i, j, k >= 0)
+  const ijik = P({ start: 'q0', accept: 'q6', t: 'q0 -ε,ε→$-> q1; q1 -ε,ε→ε-> q2; q1 -ε,ε→ε-> q4; q2 -a,ε→a-> q2; q2 -ε,ε→ε-> q3; q3 -b,a→ε-> q3; q3 -ε,$→$-> q5; q5 -c,ε→ε-> q5; q5 -ε,$→ε-> q6; q4 -a,ε→a-> q4; q4 -ε,ε→ε-> q8; q8 -b,ε→ε-> q8; q8 -ε,ε→ε-> q7; q7 -c,a→ε-> q7; q7 -ε,$→ε-> q6' });
+  for (const w of strs('abc', 8)) { const t = abc(w); assert.strictEqual(A(ijik, w), !!t && (t[0] === t[1] || t[0] === t[2]), 'i=j or i=k ' + w); }
+  // TF 2023-24 Q8: a^n b^m c^m d^n, n, m >= 1
+  const abcd = P({ start: 'q0', accept: 'q7', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→A-> q2; q2 -a,ε→A-> q2; q2 -b,ε→B-> q3; q3 -b,ε→B-> q3; q3 -c,B→ε-> q4; q4 -c,B→ε-> q4; q4 -d,A→ε-> q5; q5 -d,A→ε-> q5; q5 -ε,$→ε-> q7' });
+  for (const w of strs('abcd', 6)) { const m = w.match(/^(a*)(b*)(c*)(d*)$/); const t = m && m.slice(1).map(x => x.length); assert.strictEqual(A(abcd, w), !!t && t[0] === t[3] && t[1] === t[2] && t[0] >= 1 && t[1] >= 1, 'anbmcmdn ' + w); }
+  // TF 2021-22 Q7: legal arithmetic expressions over a + * ( )
+  const ex = P({ start: 'q0', accept: 'F', t: 'q0 -ε,ε→$-> E; E -(,ε→(-> E; E -a,ε→ε-> O; O -+,ε→ε | *,ε→ε-> E; O -),(→ε-> O; O -ε,$→ε-> F' });
+  for (const w of strs('a+*()', 5)) assert.strictEqual(A(ex, w), CF.trees('E -> E+T | T; T -> T*F | F; F -> (E) | a', w) > 0, 'expr ' + w);
+  for (const [w, ok] of [['a+a*a', true], ['((a+a)*a)', true], ['a++a', false], ['(a', false], ['()', false]]) assert.strictEqual(A(ex, w), ok, 'expr ' + w);
+  // equal numbers of 0s and 1s
+  const eq = P({ start: 'q0', accept: 'q2', t: 'q0 -ε,ε→$-> q1; q1 -0,ε→0 | 1,ε→1 | 0,1→ε | 1,0→ε-> q1; q1 -ε,$→ε-> q2' });
+  for (const w of strs('01', 9)) assert.strictEqual(A(eq, w), cnt(w, '0') === cnt(w, '1'), 'eq ' + w);
+  // a^n b^2n, 0^n 1^m with n <= m <= 2n, odd length with middle a
+  const a2 = P({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→XX-> q1; q1 -ε,ε→ε-> q2; q2 -b,X→ε-> q2; q2 -ε,$→ε-> q3' });
+  for (const w of strs('ab', 9)) assert.strictEqual(A(a2, w), /^a*b*$/.test(w) && cnt(w, 'b') === 2 * cnt(w, 'a'), 'a^n b^2n ' + w);
+  const nm = P({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -0,ε→X | 0,ε→XX-> q1; q1 -ε,ε→ε-> q2; q2 -1,X→ε-> q2; q2 -ε,$→ε-> q3' });
+  for (const w of strs('01', 9)) assert.strictEqual(A(nm, w), /^0*1*$/.test(w) && cnt(w, '0') <= cnt(w, '1') && cnt(w, '1') <= 2 * cnt(w, '0'), 'n<=m<=2n ' + w);
+  assert(A(nm, '00111')); assert(!A(nm, '0011111'));
+  const mid = P({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→x | b,ε→x-> q1; q1 -a,ε→ε-> q2; q2 -a,x→ε | b,x→ε-> q2; q2 -ε,$→ε-> q3' });
+  for (const w of strs('ab', 9)) assert.strictEqual(A(mid, w), w.length % 2 === 1 && w[(w.length - 1) / 2] === 'a', 'middle a ' + w);
+  // acceptance by empty stack (initial stack Z): a^n b^n
+  const emp = P({ start: 'p', accept: '', mode: 'empty', init: 'Z', t: 'p -a,Z→AZ-> q; q -a,A→AA-> q; q -b,A→ε-> r; r -b,A→ε-> r; r -ε,Z→ε-> r' });
+  for (const w of strs('ab', 8)) assert.strictEqual(A(emp, w), /^a+b+$/.test(w) && cnt(w, 'a') === cnt(w, 'b'), 'empty-stack ' + w);
+  // the picture model
+  assert.strictEqual(anbn.edges.map(e => e.syms.join('/')).join(' '), 'ε,ε→$ a,ε→a ε,ε→ε b,a→ε ε,$→ε');
+}
+
+// more ch 7 / ch 9 pieces
+gen('S -> XC | AY; X -> aXb | ε; C -> cC | ε; A -> aA | ε; Y -> bYc | ε', 'abc', 7, w => { const t = abc(w); return !!t && (t[0] === t[1] || t[1] === t[2]); }, 'i=j or j=k (correct)');
+gen('S -> 0S0 | 0S1 | 1S0 | 1S1 | 0', '01', 9, w => w.length % 2 === 1 && w[(w.length - 1) / 2] === '0', 'odd, middle 0');
+gen('S -> 0X0 | 1X1 | 0 | 1; X -> 0X | 1X | ε', '01', 8, w => w.length >= 1 && w[0] === w[w.length - 1], 'same first and last');
+// the flawed answers of 2021-22 Q4(c): (i) over-generates in order and in counts; (ii) puts c between b
+assert(CF.trees('S -> aSb | bSc | aS | Sc | ε', 'babc') > 0 && !abc('babc'));
+assert(CF.trees('S -> aSb | bSc | aS | Sc | ε', 'ac') > 0 && abc('ac')[0] !== abc('ac')[1] && abc('ac')[1] !== abc('ac')[2]);
+assert(CF.trees('S -> P | Q; P -> aPbRc | ε; R -> Rc | ε; Q -> aTbQc | ε; T -> aT | ε', 'aabcbc') > 0 && !abc('aabcbc'));
+// ambiguity examples drawn in chapter 7
+for (const [g, w, rules] of [
+  ['E -> E+E | E*E | (E) | a', 'a+a*a', ['E->E+E', 'E->a', 'E->E*E', 'E->a', 'E->a']],
+  ['E -> E+E | E*E | (E) | a', 'a+a*a', ['E->E*E', 'E->E+E', 'E->a', 'E->a', 'E->a']],
+  ['E -> E+T | T; T -> T*F | F; F -> (E) | a', 'a+a*a', ['E->E+T', 'E->T', 'T->F', 'F->a', 'T->T*F', 'T->F', 'F->a', 'F->a']],
+  ['S -> (S)S | ε', '(()())', ['S->(S)S', 'S->(S)S', 'S->ε', 'S->(S)S', 'S->ε', 'S->ε', 'S->ε']],
+  ['S -> P | Q; P -> XC; X -> aXb | ab; C -> cC | c; Q -> aQc | aBc; B -> bB | b', 'aabbcc', ['S->P', 'P->XC', 'X->aXb', 'X->ab', 'C->cC', 'C->c']],
+  ['S -> P | Q; P -> XC; X -> aXb | ab; C -> cC | c; Q -> aQc | aBc; B -> bB | b', 'aabbcc', ['S->Q', 'Q->aQc', 'Q->aBc', 'B->bB', 'B->b']],
+  ['S -> P | Q; P -> XY; X -> aXb | ab; Y -> cYd | cd; Q -> aQd | aZd; Z -> bZc | bc', 'abcd', ['S->P', 'P->XY', 'X->ab', 'Y->cd']],
+  ['S -> P | Q; P -> XY; X -> aXb | ab; Y -> cYd | cd; Q -> aQd | aZd; Z -> bZc | bc', 'abcd', ['S->Q', 'Q->aZd', 'Z->bc']],
+  ['S -> aS | aSbS | ε', 'aab', ['S->aS', 'S->aSbS', 'S->ε', 'S->ε']],
+  ['S -> aS | aSbS | ε', 'aab', ['S->aSbS', 'S->aS', 'S->ε', 'S->ε']],
+  ['S -> aSc | aBc; B -> bB | b', 'aabbbcc', ['S->aSc', 'S->aBc', 'B->bB', 'B->bB', 'B->b']],
+]) { const d = CF.derive(g, rules); assert(d.done && d.yield === w, g + ' ' + rules.join()); }
+// the compact i = j or i = k PDA drawn in chapter 9
+{ const m = PDA.mk({ start: 's', accept: 'F1,F2', t: 's -ε,ε→$-> p; p -a,ε→a-> p; p -ε,ε→ε-> A; A -b,a→ε-> A; A -ε,$→$-> F1; F1 -c,ε→ε-> F1; p -ε,ε→ε-> B; B -b,ε→ε-> B; B -ε,ε→ε-> C; C -c,a→ε-> C; C -ε,$→$-> F2' });
+  for (const w of strs('abc', 8)) { const t = abc(w); assert.strictEqual(PDA.accepts(m, w), !!t && (t[0] === t[1] || t[0] === t[2]), 'compact i=j|i=k ' + w); } }
+
+for (const w of strs('(a+*)', 5)) assert(CF.trees('E -> E+T | T; T -> T*F | F; F -> (E) | a', w) <= 1, 'layered expressions ' + w);
+
+// ---------- the machines drawn in chapter 9 (the page's own SPEC table is loaded and tested) ----------
+{ const html = fs.readFileSync(path.join(__dirname, '../ch/09-pda-design-patterns.html'), 'utf8'), js = html.split('<script>').pop().split('</script>')[0];
+  const noop = () => ({}), pc = vm.createContext({ automaton: noop, pdaTrace: noop, tryPDA: noop, practice: noop, window: {} });
+  vm.runInContext(js + '\n;this.SPEC = SPEC;', pc);
+  const M = {}; for (const k of Object.keys(pc.SPEC)) { M[k] = PDA.mk(pc.SPEC[k]); assert(FA.svg(M[k]).includes('<svg'), 'draws ' + k); }
+  const T = (k, alpha, n, f) => { for (const w of strs(alpha, n)) assert.strictEqual(PDA.accepts(M[k], w), !!f(w), k + ' on "' + w + '"'); };
+  const blocks = (w, re) => { const m = w.match(re); return m && m.slice(1).map(x => x.length); };
+  T('anbn', 'ab', 9, w => /^a*b*$/.test(w) && cnt(w, 'a') === cnt(w, 'b'));
+  T('pal', '01', 9, w => w === [...w].reverse().join(''));
+  T('jik', 'abc', 8, w => { const t = abc(w); return t && t[1] === t[0] + t[2]; });
+  T('ijik', 'abc', 8, w => { const t = abc(w); return t && (t[0] === t[1] || t[0] === t[2]); });
+  T('abcd', 'abcd', 6, w => { const t = blocks(w, /^(a*)(b*)(c*)(d*)$/); return t && t[0] === t[3] && t[1] === t[2] && t[0] >= 1 && t[1] >= 1; });
+  T('expr', 'a+*()', 5, w => CF.trees('E -> E+T | T; T -> T*F | F; F -> (E) | a', w) > 0);
+  T('eq', '01', 9, w => cnt(w, '0') === cnt(w, '1'));
+  T('a2b', 'ab', 9, w => /^a+b+$/.test(w) && cnt(w, 'b') === 2 * cnt(w, 'a'));
+  T('nm', '01', 9, w => /^0*1*$/.test(w) && cnt(w, '0') <= cnt(w, '1') && cnt(w, '1') <= 2 * cnt(w, '0'));
+  T('wcw', 'abc', 7, w => /^[ab]*c[ab]*$/.test(w) && w.split('c')[0] === [...w.split('c')[1]].reverse().join(''));
+  T('mid', 'ab', 9, w => w.length % 2 === 1 && w[(w.length - 1) / 2] === 'a');
+  T('ijk', 'abc', 8, w => { const t = abc(w); return t && t[0] + t[1] === t[2]; });
+  assert.strictEqual(PDA.run(M.wcw, 'bbcbb').path.map(c => PDA.cfg(M.wcw, c, [...'bbcbb'])).join(' | '), '(q0, bbcbb, ε) | (q1, bbcbb, $) | (q1, bcbb, b$) | (q1, cbb, bb$) | (q2, bb, bb$) | (q2, b, b$) | (q2, ε, $) | (q3, ε, ε)');
+  assert.strictEqual(PDA.run(M.anbn, 'aabb').path.map(c => PDA.cfg(M.anbn, c, [...'aabb'])).join(' | '), '(q0, aabb, ε) | (q1, aabb, $) | (q1, abb, a$) | (q1, bb, aa$) | (q2, bb, aa$) | (q2, b, a$) | (q2, ε, $) | (q3, ε, ε)');
+  assert(PDA.accepts(M.nm, '00111') && !PDA.accepts(M.nm, '0011111') && PDA.accepts(M.a2b, 'abb'));
+  assert(PDA.accepts(M.jik, 'abbc') && !PDA.accepts(M.jik, 'abbbc')); assert(PDA.accepts(M.abcd, 'aabcdd'));
+}
+
 console.log('toc check: all good');

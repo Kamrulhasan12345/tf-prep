@@ -86,20 +86,26 @@ const FA = (() => {
     return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
   };
   function svg(m, o = {}) {
-    const R = 22, GY = 106, X0 = 74, Y0 = 76, hl = o.hl || [];
+    const R = 22, GY = 106, X0 = 74, hl = o.hl || [];
+    // PDA edges carry several lines ("a,X→Y"); leave room above and below for stacked loop labels
+    const lines = es => Math.max(0, ...es.map(e => e.syms.length - 1)), Y0 = 76 + (m.pda ? 15 * lines(m.edges.filter(e => e.from === e.to && !m.down.includes(e.from))) : 0);
+    const lab = (x, y, e, sg, off) => {
+      if (!m.pda || e.syms.length < 2) return `<text class="el" x="${x}" y="${y}">${e.syms.join(',')}</text>`;
+      const n = e.syms.length, y0 = sg < 0 ? y - (n - 1) * 15 : sg > 0 ? y : y - (n - 1) * 7.5;
+      return `<text class="el" x="${x}" y="${f(y0)}">` + e.syms.map((t, i) => `<tspan x="${x}" dy="${i ? 15 : 0}">${t}</tspan>`).join('') + '</text>';
+    };
     const n = m.states.length, cols = n <= 5 ? n : Math.ceil(n / 2), P = {}, G = {};
     m.states.forEach((s, i) => { G[s] = m.pos[s] || [i % cols, Math.floor(i / cols)]; });
     const GX = o.gx || (Math.max(...Object.values(G).map(p => p[0])) > 6 ? 76 : 118); // wide machines get tighter columns
     m.states.forEach(s => { P[s] = { x: X0 + G[s][0] * GX, y: Y0 + G[s][1] * GY }; });
-    const W = Math.max(...Object.values(P).map(p => p.x)) + 58, H = Math.max(...Object.values(P).map(p => p.y)) + 72;
+    const W = Math.max(...Object.values(P).map(p => p.x)) + 58, H = Math.max(...Object.values(P).map(p => p.y)) + 72 + (m.pda ? 15 * lines(m.edges.filter(e => e.from === e.to && m.down.includes(e.from))) : 0);
     const f = v => Math.round(v * 10) / 10;
     let edges = '', labels = '', nodes = '';
     for (const e of m.edges) {
-      const lab = e.syms.join(',');
       if (e.from === e.to) {
         const { x, y } = P[e.from], sg = m.down.includes(e.from) ? 1 : -1;
         edges += `<path class="ed" marker-end="url(#m-fg)" d="M${x - 9},${f(y + sg * (R - 2))} C${x - 32},${y + sg * (R + 40)} ${x + 32},${y + sg * (R + 40)} ${x + 9},${f(y + sg * (R - 2))}"/>`;
-        labels += `<text class="el" x="${x}" y="${y + sg * (R + 38)}">${lab}</text>`;
+        labels += lab(x, y + sg * (R + 38), e, sg);
         continue;
       }
       const a = P[e.from], b = P[e.to], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, nx = -uy, ny = ux;
@@ -113,7 +119,8 @@ const FA = (() => {
       edges += `<path class="ed" marker-end="url(#m-fg)" d="M${f(sx)},${f(sy)} Q${f(cx)},${f(cy)} ${f(ex)},${f(ey)}"/>`;
       const px = (sx + 2 * cx + ex) / 4, py = (sy + 2 * cy + ey) / 4;
       const s = c !== 0 ? Math.sign(c) : (Math.abs(ny) > .3 ? (ny > 0 ? -1 : 1) : (nx > 0 ? 1 : -1));
-      labels += `<text class="el" x="${f(px + nx * s * 12)}" y="${f(py + ny * s * 12)}">${lab}</text>`;
+      const d = m.pda ? 12 + (e.syms.length - 1) * 8 : 12;
+      labels += lab(f(px + nx * s * d), f(py + ny * s * d), e, 0);
     }
     for (const s of m.states) {
       const { x, y } = P[s], on = hl.includes(s) ? ' on' : '', fs = s.length > 3 ? ' style="font-size:' + (s.length > 5 ? 9 : 11) + 'px"' : '';
@@ -281,10 +288,228 @@ const PL = (() => {
   return { langs, legal, parts, pump, splits, breaker };
 })();
 
+// ---------- context-free grammars (pure): parse, derivations + parse trees, CNF conversion, CYK, tree counting ----------
+// Grammar text: "S -> aSb | ε; A -> a". Variables start with a capital. A body without spaces is read one symbol per character;
+// a body with spaces is split on spaces (so multi-character names work: "E -> E + T | T", "S0 -> S").
+const CF = (() => {
+  const isVar = t => /^[A-Z]/.test(t);
+  const toks = s => { s = s.trim(); return s === '' || s === 'ε' ? [] : /\s/.test(s) ? s.split(/\s+/) : [...s]; };
+  const mkg = (rules, start) => {
+    const vars = [], add = v => { if (!vars.includes(v)) vars.push(v); };
+    add(start || rules[0][0]); rules.forEach(r => add(r[0])); rules.forEach(r => r[1].forEach(x => isVar(x) && add(x)));
+    return { start: start || rules[0][0], rules, vars, terms: [...new Set(rules.flatMap(r => r[1]).filter(x => !isVar(x)))] };
+  };
+  function parse(src) {
+    if (typeof src !== 'string') return src;
+    const rules = [];
+    for (const line of src.split(/[;\n]/)) {
+      if (!line.trim()) continue;
+      const m = line.match(/^\s*(\S+?)\s*(?:->|→)(.*)$/);
+      if (!m) throw new Error('bad rule: ' + line);
+      for (const alt of m[2].split('|')) rules.push([m[1], toks(alt)]);
+    }
+    return mkg(rules);
+  }
+  const body = b => b.length === 0 ? 'ε' : b.every(x => x.length === 1) ? b.join('') : b.join(' ');
+  const show = g => g.vars.filter(v => g.rules.some(r => r[0] === v)).map(v => v + ' → ' + g.rules.filter(r => r[0] === v).map(r => body(r[1])).join(' | '));
+  const key = r => r[0] + '>' + r[1].join('\u0001');
+  const uniq = rs => { const s = new Set(); return rs.filter(r => !s.has(key(r)) && s.add(key(r))); };
+  const unit = b => b.length === 1 && isVar(b[0]);
+
+  // ----- simplification steps -----
+  const nullable = g => { const n = new Set(); let ch = true; while (ch) { ch = false; for (const [a, b] of g.rules) if (!n.has(a) && b.every(x => n.has(x))) { n.add(a); ch = true; } } return n; };
+  function elimEps(g) {
+    const N = nullable(g), out = [];
+    for (const [a, b] of g.rules) {
+      if (!b.length) continue;
+      let vs = [[]];
+      for (const x of b) vs = vs.flatMap(v => N.has(x) ? [[...v, x], v] : [[...v, x]]);
+      for (const v of vs) if (v.length && !(v.length === 1 && v[0] === a)) out.push([a, v]);
+    }
+    if (N.has(g.start)) out.push([g.start, []]);
+    return { g: mkg(uniq(out), g.start), N };
+  }
+  function elimUnit(g) {
+    const out = [];
+    for (const A of g.vars) {
+      const s = new Set([A]); let ch = true;
+      while (ch) { ch = false; for (const [x, b] of g.rules) if (s.has(x) && unit(b) && !s.has(b[0])) { s.add(b[0]); ch = true; } }
+      for (const B of s) for (const [x, b] of g.rules) if (x === B && !unit(b)) out.push([A, b]);
+    }
+    return mkg(uniq(out), g.start);
+  }
+  function elimUseless(g) {
+    const gen = new Set(); let ch = true;
+    while (ch) { ch = false; for (const [a, b] of g.rules) if (!gen.has(a) && b.every(x => !isVar(x) || gen.has(x))) { gen.add(a); ch = true; } }
+    let rs = g.rules.filter(([a, b]) => gen.has(a) && b.every(x => !isVar(x) || gen.has(x)));
+    const reach = new Set([g.start]); ch = true;
+    while (ch) { ch = false; for (const [a, b] of rs) if (reach.has(a)) for (const x of b) if (isVar(x) && !reach.has(x)) { reach.add(x); ch = true; } }
+    return { g: mkg(rs.filter(([a]) => reach.has(a)), g.start), dropped: g.vars.filter(v => !(gen.has(v) && reach.has(v))) };
+  }
+  const POOL = 'ZYXWVUTRQPONMLKJIHGFEDCBA'.split('');
+  const freshFor = used => () => { const v = POOL.find(x => !used.has(x)) || 'V' + used.size; used.add(v); return v; };
+  function terminals(g) {
+    const used = new Set(g.vars), fresh = freshFor(used), tv = {}, made = [];
+    for (const v of g.vars) { // reuse a variable whose only rule is X -> t
+      const rs = g.rules.filter(r => r[0] === v);
+      if (v !== g.start && rs.length === 1 && rs[0][1].length === 1 && !isVar(rs[0][1][0]) && !(rs[0][1][0] in tv)) tv[rs[0][1][0]] = v;
+    }
+    const out = g.rules.map(([a, b]) => b.length < 2 ? [a, b] : [a, b.map(x => {
+      if (isVar(x)) return x;
+      if (!(x in tv)) { tv[x] = fresh(); made.push([tv[x], [x]]); }
+      return tv[x];
+    })]);
+    return { g: mkg([...out, ...made], g.start), made };
+  }
+  function longBodies(g) {
+    const used = new Set(g.vars), fresh = freshFor(used), memo = new Map(), made = [];
+    const pairs = seq => { // seq of >= 2 variables -> a single variable (or the pair itself)
+      if (seq.length === 2) return seq;
+      const k = seq.slice(1).join('\u0001');
+      if (!memo.has(k)) { const v = fresh(); memo.set(k, v); made.push([v, pairs(seq.slice(1))]); }
+      return [seq[0], memo.get(k)];
+    };
+    const out = g.rules.map(([a, b]) => b.length > 2 ? [a, pairs(b)] : [a, b]);
+    return { g: mkg([...out, ...made], g.start), made };
+  }
+  // the textbook order: new start, ε-rules, unit rules, useless symbols, terminals in long bodies, long bodies.
+  function cnf(g0) {
+    g0 = parse(g0);
+    const steps = [{ id: 'orig', g: g0, note: 'The grammar we start with.' }];
+    let S0 = g0.start + '0'; while (g0.vars.includes(S0)) S0 += '0';
+    let g = mkg([[S0, [g0.start]], ...g0.rules], S0);
+    steps.push({ id: 'start', g, note: `New start variable <b>${S0}</b> with <code>${S0} → ${g0.start}</code>, so the start variable never appears on a right-hand side.` });
+    const e = elimEps(g); g = e.g;
+    steps.push({ id: 'eps', g, N: [...e.N], note: e.N.size ? `Nullable variables (can derive ε): <b>${[...e.N].join(', ')}</b>. For every rule, add a copy with each nullable symbol left out, then delete the ε-rules` + (e.N.has(S0) ? ` (the start variable may keep <code>${S0} → ε</code>).` : '.') : 'Nothing derives ε, so there are no ε-rules to remove.' });
+    g = elimUnit(g);
+    steps.push({ id: 'unit', g, note: 'Replace every unit rule <code>A → B</code> by copies of B’s non-unit rules, for A and everything reachable from A through unit rules.' });
+    const u = elimUseless(g); g = u.g;
+    steps.push({ id: 'useless', g, dropped: u.dropped, note: u.dropped.length ? `Remove useless variables: <b>${u.dropped.join(', ')}</b> (they derive no terminal string, or cannot be reached from the start).` : 'Every variable is generating and reachable, so nothing to remove.' });
+    const t = terminals(g); g = t.g;
+    steps.push({ id: 'term', g, made: t.made, note: t.made.length ? `In bodies of length 2 or more, replace each terminal by a variable: ${t.made.map(r => `<code>${r[0]} → ${r[1][0]}</code>`).join(', ')}.` : 'No terminal sits in a long body.' });
+    const l = longBodies(g); g = l.g;
+    steps.push({ id: 'long', g, made: l.made, note: l.made.length ? `Break bodies longer than 2: ${l.made.map(r => `<code>${r[0]} → ${body(r[1])}</code>`).join(', ')}.` : 'No body is longer than 2.' });
+    return { steps, g };
+  }
+  const isCNF = g => g.rules.every(([a, b]) => (b.length === 2 && b.every(x => isVar(x) && x !== g.start)) || (b.length === 1 && !isVar(b[0])) || (a === g.start && b.length === 0));
+
+  // ----- CYK: T[len][i] = variables deriving w[i .. i+len); via = which rule/split put each variable there -----
+  function cyk(g, w) {
+    const s = [...w], n = s.length, T = [], via = [];
+    for (let l = 0; l <= n; l++) { T.push([]); via.push([]); for (let i = 0; i + l <= n; i++) { T[l].push([]); via[l].push([]); } }
+    const put = (l, i, A, how) => { if (!T[l][i].includes(A)) T[l][i].push(A); via[l][i].push({ A, ...how }); };
+    for (let i = 0; i < n; i++) for (const [a, b] of g.rules) if (b.length === 1 && b[0] === s[i]) put(1, i, a, { t: s[i] });
+    for (let l = 2; l <= n; l++) for (let i = 0; i + l <= n; i++) for (let k = 1; k < l; k++)
+      for (const [a, b] of g.rules) if (b.length === 2 && T[k][i].includes(b[0]) && T[l - k][i + k].includes(b[1])) put(l, i, a, { k, B: b[0], C: b[1] });
+    for (let l = 1; l <= n; l++) for (let i = 0; i + l <= n; i++) T[l][i].sort((x, y) => g.vars.indexOf(x) - g.vars.indexOf(y));
+    const ok = n === 0 ? g.rules.some(r => r[0] === g.start && r[1].length === 0) : T[n][0].includes(g.start);
+    return { n, T, via, ok };
+  }
+  const member = (g, w) => cyk(cnf(g).g, w).ok;
+
+  // number of parse trees of w (capped); a rough guard against unit/ε cycles keeps it finite
+  function trees(g0, w) {
+    const g = parse(g0), s = [...w], memo = new Map(), busy = new Set(), CAP = 99;
+    const cnt = (sym, i, j) => {
+      if (!isVar(sym)) return j === i + 1 && s[i] === sym ? 1 : 0;
+      const k = sym + '|' + i + '|' + j;
+      if (memo.has(k)) return memo.get(k);
+      if (busy.has(k)) return 0;
+      busy.add(k);
+      let t = 0;
+      for (const [a, b] of g.rules) if (a === sym) t += seq(b, 0, i, j);
+      busy.delete(k); memo.set(k, Math.min(t, CAP)); return Math.min(t, CAP);
+    };
+    const seq = (b, p, i, j) => {
+      if (p === b.length) return i === j ? 1 : 0;
+      let t = 0;
+      for (let m = i; m <= j; m++) { const c = cnt(b[p], i, m); if (c) t += c * seq(b, p + 1, m, j); }
+      return Math.min(t, CAP);
+    };
+    return cnt(g.start, 0, s.length);
+  }
+
+  // ----- derivations: apply the given rules ("S->aSb") one by one to the leftmost (or rightmost) variable -----
+  function derive(g0, ruleStrs, mode = 'left') {
+    const g = parse(g0); let id = 0;
+    const node = sym => ({ s: sym, kids: null, id: id++ });
+    const clone = n => ({ s: n.s, id: n.id, kids: n.kids && n.kids.map(clone) });
+    const leaves = (n, out = []) => { if (n.kids === null || n.kids.length === 0) out.push(n); else n.kids.forEach(k => leaves(k, out)); return out; };
+    const front = r => { const t = leaves(r).filter(l => l.s !== 'ε').map(l => l.s); return t.length ? body(t) : 'ε'; };
+    const root = node(g.start), steps = [{ tree: clone(root), form: front(root), rule: null, at: -1 }];
+    for (const rs of ruleStrs) {
+      const [r] = parse(rs).rules, vs = leaves(root).filter(l => l.kids === null && isVar(l.s));
+      if (!vs.length) throw new Error('no variable left for ' + rs);
+      const tgt = mode === 'left' ? vs[0] : vs[vs.length - 1];
+      if (tgt.s !== r[0]) throw new Error(`rule ${rs} does not fit the ${mode}most variable ${tgt.s}`);
+      if (!g.rules.some(q => key(q) === key(r))) throw new Error('not a rule of the grammar: ' + rs);
+      tgt.kids = r[1].length ? r[1].map(node) : [{ s: 'ε', kids: [], id: id++ }];
+      steps.push({ tree: clone(root), form: front(root), rule: r, at: tgt.id });
+    }
+    const last = steps[steps.length - 1];
+    return { steps, yield: last.form === 'ε' ? '' : last.form.replace(/ /g, ''), done: !leaves(root).some(l => l.kids === null && isVar(l.s)) };
+  }
+  return { isVar, parse, show, body, cnf, isCNF, cyk, member, trees, derive, nullable, mkg };
+})();
+
+// ---------- pushdown automata (pure) ----------
+// Transition label "a,X→Y": read a, pop X, push Y. ε in any slot means "nothing". The LEFT end of Y becomes the top of the stack.
+// Spec: { start, accept, t: 'q0 -ε,ε→$-> q1; q1 -0,ε→0 | 1,ε→1-> q1', mode: 'final' | 'empty', init: initial stack (top first) }
+const PDA = (() => {
+  const dash = s => s === 'ε' || s === undefined ? '' : s;
+  function mk(o) {
+    const states = [], add = s => { if (!states.includes(s)) states.push(s); };
+    String(o.states || '').split(',').map(s => s.trim()).filter(Boolean).forEach(add); add(o.start);
+    const tr = [], edges = [], by = {};
+    for (const part of String(o.t || '').split(';')) {
+      if (!part.trim()) continue;
+      const g = part.trim().match(/^(\S+)\s+-(.*?)->\s*(\S+)$/);
+      if (!g) throw new Error('bad edge: ' + part);
+      add(g[1]); add(g[3]);
+      let e = by[g[1] + '\u0000' + g[3]];
+      if (!e) { e = by[g[1] + '\u0000' + g[3]] = { from: g[1], to: g[3], syms: [] }; edges.push(e); }
+      for (const lab of g[2].split('|')) {
+        const m = lab.trim().match(/^(\S?)\s*,\s*(\S?)\s*→\s*(\S*)$/);
+        if (!m) throw new Error('bad label: ' + lab);
+        tr.push({ from: g[1], to: g[3], a: dash(m[1]), pop: dash(m[2]), push: dash(m[3]) });
+        e.syms.push(`${m[1] || 'ε'},${m[2] || 'ε'}→${m[3] || 'ε'}`);
+      }
+    }
+    String(o.accept || '').split(',').map(s => s.trim()).filter(Boolean).forEach(add);
+    return { states, start: o.start, accept: String(o.accept || '').split(',').map(s => s.trim()).filter(Boolean), edges, pos: o.pos || {}, down: o.down || [], pda: true, tr, mode: o.mode || 'final', init: o.init || '' };
+  }
+  const alphabet = m => [...new Set(m.tr.map(t => t.a).filter(Boolean))].sort();
+  // breadth-first over every configuration (q, input position, stack); the first accepting one found is the shortest.
+  function run(m, w, o = {}) {
+    const s = [...w], n = s.length, cap = o.cap || 30000, maxS = n * 2 + 8;
+    const kf = c => c.q + '|' + c.i + '|' + c.st, nodes = [{ q: m.start, i: 0, st: m.init, par: -1, via: null }], seen = new Set([kf(nodes[0])]);
+    const isAcc = c => c.i === n && (m.mode === 'empty' ? c.st === '' : m.accept.includes(c.q));
+    let acc = -1;
+    for (let h = 0; h < nodes.length && nodes.length < cap; h++) {
+      const c = nodes[h];
+      if (isAcc(c)) { acc = h; break; }
+      for (const t of m.tr) {
+        if (t.from !== c.q || (t.a && s[c.i] !== t.a) || (t.pop && c.st[0] !== t.pop)) continue;
+        const st = t.push + c.st.slice(t.pop ? 1 : 0);
+        if (st.length > maxS) continue;
+        const d = { q: t.to, i: c.i + (t.a ? 1 : 0), st, par: h, via: t };
+        if (!seen.has(kf(d))) { seen.add(kf(d)); nodes.push(d); }
+      }
+    }
+    let end = acc;
+    if (end < 0) { end = 0; nodes.forEach((c, h) => { if (c.i > nodes[end].i) end = h; }); } // reject: show the branch that read the most
+    const path = []; for (let h = end; h >= 0; h = nodes[h].par) path.unshift(nodes[h]);
+    return { ok: acc >= 0, path, explored: nodes.length, input: s };
+  }
+  const accepts = (m, w) => run(m, w).ok;
+  const cfg = (m, c, s) => `(${c.q}, ${s.slice(c.i).join('') || 'ε'}, ${c.st || 'ε'})`;
+  return { mk, alphabet, run, accepts, cfg };
+})();
+
 // ---------- widgets (browser only) ----------
 if (typeof document !== 'undefined') {
   const host = sel => typeof sel === 'string' ? document.querySelector(sel) : sel;
-  const norm = spec => FA.mk(spec);
+  const norm = spec => spec.edges ? spec : spec.pda ? PDA.mk(spec) : FA.mk(spec);
 
   // 1. automaton(sel, spec, {hl}): draw a machine
   window.automaton = function automaton(sel, spec, o = {}) {
@@ -439,6 +664,134 @@ if (typeof document !== 'undefined') {
     });
     [gx, gy].forEach(e => e.addEventListener('input', redraw)); gp.addEventListener('input', reset); sel1.addEventListener('change', reset);
     reset();
+    return h;
+  };
+
+
+  // ---------- context-free widgets: derivation + parse tree, CNF steps, CYK table, grammar tester ----------
+  const gram = g => '<div class="gram">' + CF.show(g).map(l => `<div>${l}</div>`).join('') + '</div>';
+  function treeSvg(root, hl) {
+    const DX = 30, DY = 46, pos = new Map(); let leaf = 0, depth = 0;
+    const lay = (n, d) => {
+      depth = Math.max(depth, d);
+      if (!n.kids || !n.kids.length) { pos.set(n, { x: leaf++ * DX, d }); return; }
+      n.kids.forEach(k => lay(k, d + 1));
+      pos.set(n, { x: (pos.get(n.kids[0]).x + pos.get(n.kids[n.kids.length - 1]).x) / 2, d });
+    };
+    lay(root, 0);
+    const W = Math.max(leaf, 2) * DX + 16, H = (depth + 1) * DY + 6, X = n => 20 + pos.get(n).x, Y = n => 18 + pos.get(n).d * DY;
+    let ln = '', tx = '';
+    const draw = n => {
+      const cls = n.kids === null ? (CF.isVar(n.s) ? 'pend' : 'tt') : n.kids.length === 0 ? 'te' : n.id === hl ? 'on' : CF.isVar(n.s) ? 'tv' : 'tt';
+      tx += `<text class="tn ${cls}" x="${X(n)}" y="${Y(n)}">${n.s}</text>`;
+      (n.kids || []).forEach(k => { ln += `<line x1="${X(n)}" y1="${Y(n) + 9}" x2="${X(k)}" y2="${Y(k) - 11}"/>`; draw(k); });
+    };
+    draw(root);
+    return `<svg class="fa pt" viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="parse tree">${ln}${tx}</svg>`;
+  }
+  window.derive = function derive(sel, g, rules, o = {}) {
+    const g1 = CF.parse(g), d = CF.derive(g1, rules, o.mode || 'left'), mode = o.mode || 'left';
+    const steps = d.steps.map((s, k) => {
+      const chain = d.steps.slice(0, k + 1).map((x, j) => j === k ? `<b>${x.form}</b>` : x.form).join(' ⇒ ');
+      let cap = k === 0 ? 'Start with the start variable as a one-node tree.' : `Rule <code>${s.rule[0]} → ${CF.body(s.rule[1])}</code> applied to the ${mode}most variable <b>${s.rule[0]}</b>: that node gets children.`;
+      if (k === d.steps.length - 1 && d.done) cap += ` No variable is left, so the <b>yield</b> (leaves, left to right) is <b>${d.yield || 'ε'}</b>.`;
+      return { html: `<div class="deriv">${chain}</div>` + treeSvg(s.tree, s.at), cap };
+    });
+    return stepper(sel, steps, { interval: o.interval || 1700 });
+  };
+  window.parseTree = function parseTree(sel, g, rules, o = {}) {
+    const d = CF.derive(CF.parse(g), rules, o.mode || 'left'), last = d.steps[d.steps.length - 1], h = host(sel);
+    h.classList.add('ptfig');
+    h.innerHTML = (o.title ? `<div class="pt-t">${o.title}</div>` : '') + treeSvg(last.tree, -1) + `<div class="pt-y">${d.steps.map(x => x.form).join(' ⇒ ')}</div>`;
+    return h;
+  };
+  window.cnfSteps = function cnfSteps(sel, src, o = {}) {
+    const r = CF.cnf(src), names = { orig: 'Given', start: 'Step 1 · new start', eps: 'Step 2 · remove ε-rules', unit: 'Step 3 · remove unit rules', useless: 'Step 4 · remove useless symbols', term: 'Step 5 · terminals out of long bodies', long: 'Step 6 · break long bodies' };
+    const steps = r.steps.map((s, k) => ({ html: `<div class="cnf-t">${names[s.id]}</div>` + gram(s.g), cap: s.note + (k === r.steps.length - 1 ? ' <b class="good">This grammar is in Chomsky normal form.</b>' : '') }));
+    return stepper(sel, steps, { interval: o.interval || 2600 });
+  };
+  const cykHtml = (g, c, w, k, cells) => {
+    const s = [...w], n = s.length, done = new Set(cells.slice(0, k + 1).map(x => x.l + ',' + x.i)), cur = cells[k] ? cells[k].l + ',' + cells[k].i : '';
+    let h = '<div class="tbl"><table class="mat cyk">';
+    for (let l = n; l >= 1; l--) {
+      h += `<tr><th>len ${l}</th>`;
+      for (let i = 0; i < n; i++) h += i + l <= n ? `<td class="${cur === l + ',' + i ? 'cur' : ''}${l === n && c.ok && done.has(l + ',' + i) ? ' top' : ''}" colspan="1">${done.has(l + ',' + i) ? '{' + c.T[l][i].join(', ') + '}' : ''}</td>` : '<td class="void"></td>';
+      h += '</tr>';
+    }
+    return h + '<tr><th></th>' + s.map(ch => `<th class="inp">${ch}</th>`).join('') + '</tr></table></div>';
+  };
+  window.cykTable = function cykTable(sel, src, w, o = {}) {
+    const g = CF.parse(src); if (!CF.isCNF(g)) throw new Error('cykTable needs a grammar in Chomsky normal form');
+    const c = CF.cyk(g, w), s = [...w], n = s.length, cells = [];
+    for (let l = 1; l <= n; l++) for (let i = 0; i + l <= n; i++) cells.push({ l, i });
+    const set = x => '{' + x.join(', ') + '}';
+    const steps = cells.map(({ l, i }, k) => {
+      const sub = s.slice(i, i + l).join('');
+      let cap;
+      if (l === 1) cap = `<b>Length 1</b>, the symbol <code>${sub}</code>: variables with a rule <code>→ ${sub}</code> give <b>${set(c.T[1][i])}</b>.`;
+      else {
+        const lines = [];
+        for (let q = 1; q < l; q++) {
+          const L = c.T[q][i], R = c.T[l - q][i + q], hit = [...new Set(g.rules.filter(r => r[1].length === 2 && L.includes(r[1][0]) && R.includes(r[1][1])).map(r => r[0] + ' → ' + r[1].join('')))];
+          lines.push(`<li><code>${s.slice(i, i + q).join('')} | ${s.slice(i + q, i + l).join('')}</code>: ${set(L)} × ${set(R)} ${hit.length ? '→ <b>' + hit.join(', ') + '</b>' : '→ no rule'}</li>`);
+        }
+        cap = `<b>Length ${l}</b>, the substring <code>${sub}</code>. Try every split:<ul>${lines.join('')}</ul>Cell = <b>${set(c.T[l][i])}</b>.`;
+      }
+      if (k === cells.length - 1) cap += c.ok ? ` The top cell contains <b>${g.start}</b>: <b class="good">${w} ∈ L(G)</b>.` : ` The top cell does not contain ${g.start}: <b class="bad">${w} ∉ L(G)</b>.`;
+      return { html: cykHtml(g, c, w, k, cells), cap };
+    });
+    return stepper(sel, steps, { interval: o.interval || 2600 });
+  };
+  window.tryCFG = function tryCFG(sel, src, o = {}) {
+    const h = host(sel), g = CF.parse(src), cg = CF.cnf(g).g;
+    h.classList.add('try');
+    h.innerHTML = `<div class="try-in"><label>Type a string over {${g.terms.join(', ')}}<br><input type="text" autocomplete="off" spellcheck="false"></label> <button type="button" class="go">Test</button>` +
+      (o.examples || []).map(s => `<button type="button" class="chip" data-s="${s}">${s || 'ε'}</button>`).join('') + `</div>${gram(g)}<div class="try-out" aria-live="polite">Type a string and press Test.</div>`;
+    const inp = h.querySelector('input'), out = h.querySelector('.try-out');
+    const go = () => {
+      const w = inp.value.replace(/\s+/g, ''), bad = [...w].filter(c => !g.terms.includes(c));
+      if (bad.length) { out.innerHTML = `<span class="bad">Not allowed:</span> <code>${[...new Set(bad)].join(' ')}</code>.`; return; }
+      const ok = CF.cyk(cg, w).ok, t = CF.trees(g, w);
+      out.innerHTML = (ok ? '<b class="good">IN L(G)</b>' : '<b class="bad">NOT in L(G)</b>') + ` <span class="muted">${w ? '“' + w + '”' : 'the empty string'}` +
+        (ok ? `: ${t >= 99 ? '99 or more' : t} parse tree${t === 1 ? '' : 's'}${t > 1 ? ' → this grammar is <b>ambiguous</b> (this string has more than one tree)' : ' (a single tree for this string)'}.` : '.') + '</span>';
+    };
+    h.querySelector('.go').addEventListener('click', go);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    h.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { inp.value = b.dataset.s; go(); }));
+    return h;
+  };
+
+  // ---------- PDA widgets: run with a stack column, and a "type any string" box ----------
+  const stkHtml = st => `<div class="stk"><b>stack</b><div class="box">${[...st].map((c, i) => `<div class="cell${i === 0 ? ' top' : ''}">${c}</div>`).join('') || '<div class="cell empty">empty</div>'}</div></div>`;
+  const stripHtml = (s, k) => `<div class="strip">${s.length ? s.map((c, i) => `<span class="c${i < k ? ' done' : ''}${i === k - 1 ? ' cur' : ''}">${c}</span>`).join('') : '<span class="c">ε (empty input)</span>'}</div>`;
+  window.pdaTrace = function pdaTrace(sel, spec, input, o = {}) {
+    const m = norm(spec), r = PDA.run(m, input), s = r.input, last = r.path.length - 1;
+    const steps = r.path.map((c, k) => {
+      let cap = k === 0 ? `Start in <b>${c.q}</b> with ${m.init ? 'stack <code>' + m.init + '</code>' : 'an empty stack'}.` : (t => `Read <b>${t.a || 'nothing'}</b>, pop <b>${t.pop || 'nothing'}</b>, push <b>${t.push || 'nothing'}</b> (<code>${t.a || 'ε'},${t.pop || 'ε'}→${t.push || 'ε'}</code>): ${t.from} → <b>${t.to}</b>.`)(c.via);
+      cap += `<br><span class="muted">configuration</span> <code>${PDA.cfg(m, c, s)}</code>`;
+      if (k === last) cap += r.ok ? ` <b class="good">ACCEPT</b>: the input is used up and ${m.mode === 'empty' ? 'the stack is empty' : 'we are in an accepting state'}.` : ` <b class="bad">REJECT</b>: every branch fails (this is the branch that got furthest, after exploring ${r.explored} configurations).`;
+      return { html: stripHtml(s, c.i) + `<div class="pdarow">${FA.svg(m, { hl: [c.q] })}${stkHtml(c.st)}</div>`, cap };
+    });
+    return stepper(sel, steps, { interval: o.interval || 1700 });
+  };
+  window.tryPDA = function tryPDA(sel, spec, o = {}) {
+    const h = host(sel), m = norm(spec), alpha = PDA.alphabet(m);
+    h.classList.add('try');
+    h.innerHTML = `<div class="try-in"><label>Type a string over {${alpha.join(', ')}}<br><input type="text" autocomplete="off" spellcheck="false"></label> <button type="button" class="go">Test</button>` +
+      (o.examples || []).map(s => `<button type="button" class="chip" data-s="${s}">${s || 'ε'}</button>`).join('') +
+      `</div><div class="try-fig">${FA.svg(m)}</div><div class="try-out" aria-live="polite">Type a string and press Test. The PDA is nondeterministic: all branches are explored and the best one is shown.</div>`;
+    const inp = h.querySelector('input'), out = h.querySelector('.try-out'), fig = h.querySelector('.try-fig');
+    const go = () => {
+      const w = inp.value.replace(/\s+/g, ''), bad = [...w].filter(c => !alpha.includes(c));
+      if (bad.length) { out.innerHTML = `<span class="bad">Not allowed:</span> <code>${[...new Set(bad)].join(' ')}</code>. This machine reads only ${alpha.join(', ')}.`; return; }
+      const r = PDA.run(m, w), s = r.input, e = r.path[r.path.length - 1];
+      fig.innerHTML = FA.svg(m, { hl: [e.q] });
+      out.innerHTML = `<div class="path"><code>${r.path.map(c => PDA.cfg(m, c, s)).join(' ⊢ ')}</code></div>` + (r.ok ? '<b class="good">ACCEPT</b>' : '<b class="bad">REJECT</b>') +
+        ` <span class="muted">${w ? '“' + w + '”' : 'the empty string'} ${r.ok ? 'reaches ' + (m.mode === 'empty' ? 'an empty stack' : 'an accepting state') + ' with the input used up' : 'is rejected: no branch finishes the input in an accepting configuration (shown: the branch that read the most)'}.</span>`;
+    };
+    h.querySelector('.go').addEventListener('click', go);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    h.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { inp.value = b.dataset.s; go(); }));
     return h;
   };
 
