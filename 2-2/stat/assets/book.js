@@ -15,12 +15,12 @@ const BOOK = {
       ["ch/04-events-counting-odds-laws-of.html", "Events, counting, odds, laws of probability", "probability"],
       ["ch/05-conditional-probability-total-probability-bayes.html", "Conditional probability, total probability, Bayes", "probability"] ] },
     { title: "Part III \u00b7 Random variables", chapters: [
-      ["ch/06-pmf-pdf-cdf.html", "PMF, PDF, CDF: find k, find probabilities", "random vars"] ] },
-    { title: "Part III \u00b7 Random variables (coming)", soon: true, chapters: [
+      ["ch/06-pmf-pdf-cdf.html", "PMF, PDF, CDF: find k, find probabilities", "random vars"],
       ["ch/07-joint-marginal-conditional-independence.html", "Joint, marginal, conditional, independence", "random vars"],
       ["ch/08-expectation-variance-covariance-chebyshev.html", "Expectation, variance, covariance, Chebyshev", "random vars"] ] },
-    { title: "Part IV \u00b7 Named distributions", soon: true, chapters: [
-      ["ch/09-binomial-poisson-hypergeometric-multinomial.html", "Binomial, Poisson, hypergeometric, multinomial", "discrete"],
+    { title: "Part IV \u00b7 Named distributions", chapters: [
+      ["ch/09-binomial-poisson-hypergeometric-multinomial.html", "Binomial, Poisson, hypergeometric, multinomial", "discrete"] ] },
+    { title: "Part IV \u00b7 Named distributions (coming)", soon: true, chapters: [
       ["ch/10-normal-and-exponential.html", "Normal and exponential", "continuous"] ] },
     { title: "Part V \u00b7 Inference", soon: true, chapters: [
       ["ch/11-sampling-distributions-clt-t-chi.html", "Sampling distributions, CLT, t, chi-square, F", "inference"],
