@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFG to PDA, PDA to CFG, DPDA · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part II · Context-free languages</div>
+<h1>CFG to PDA, PDA to CFG, DPDA</h1>
+<p class="lede">Grammars and pushdown automata look like different machines. They are the same machine in two costumes. This chapter converts one into the other, in both directions, and then asks what is lost when the PDA may not guess.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li><b>CFG → PDA.</b> The stack holds the part of the derivation that is still to be done. Variable on top: replace it by a rule body. Terminal on top: it must match the next input symbol. One loop state does it all.</li>
+<li><b>PDA → CFG.</b> Make a variable <code>A_pq</code> for every pair of states: "all strings that take me from p to q with the stack back at the level it started". Three kinds of rules: <code>A_pp → ε</code>, <code>A_pq → A_pr A_rq</code>, <code>A_pq → a A_rs b</code>.</li>
+<li>So <b>CFL = PDA</b>. Both directions are exam questions (the second one is a proof).</li>
+<li><b>DPDA</b>: at most one move in every situation. It is <b>weaker</b> than a PDA (palindromes need the guess). Unlike NFA = DFA.</li>
+<li>Final-state and empty-stack acceptance are equivalent for PDAs (chapter 9). For DPDAs they are not.</li></ol></div>
+
+<h2>1. A story: the to-do pile</h2>
+<p>A clerk reads a letter one word at a time. On her desk is a <b>pile of tasks</b>; she may only look at the top one. A task is either:</p>
+<ul><li>a <b>job</b> such as "write an S": she replaces it by smaller tasks (the rule's right-hand side), or</li>
+<li>a <b>word</b> such as "a": she must see exactly that word in the letter next. If yes, she crosses the task out and moves on. If not, she gives up on this attempt.</li></ul>
+<p>When the pile is empty and the letter is finished, she accepts. This clerk <b>is</b> a PDA, and her list of jobs <b>is</b> a grammar. Press Play: the grammar is <code>S → aSb | ε</code> and the letter is <code>aabb</code>.</p>
+<div id="g1"></div>
+<p>Watch the stack. At every step <b>(letters already read) + (stack, top first, without $)</b> spells a line of the leftmost derivation <code>S ⇒ aSb ⇒ aaSbb ⇒ aabb</code>. That one sentence is the whole proof idea of the CFG → PDA direction.</p>
+
+<h2>2. Tiny ideas: CFG → PDA</h2>
+<h3>Idea 1: the stack is the unfinished part of the derivation</h3>
+<p>A leftmost derivation always rewrites the <b>leftmost</b> variable. Everything left of it is already terminals, and those have been matched with the input. Everything from the variable onward is still to do. That "still to do" part is exactly what the stack holds, with the leftmost symbol on top.</p>
+<h3>Idea 2: four kinds of arrow</h3>
+<table class="mat"><tr><th>Arrow</th><th>What it does</th><th>How many</th></tr>
+<tr><td><code>ε, ε → S$</code></td><td>Put the marker <code>$</code> on the empty stack, then the start variable on top.</td><td>1 (first)</td></tr>
+<tr><td><code>ε, A → w</code></td><td><b>Expand.</b> Pop the variable A, push the body w. The left end of w ends on top.</td><td>one per rule A → w</td></tr>
+<tr><td><code>a, a → ε</code></td><td><b>Match.</b> The top is the terminal a and the input is a: cancel both.</td><td>one per terminal</td></tr>
+<tr><td><code>ε, $ → ε</code></td><td>Only the marker is left: go to the accepting state.</td><td>1 (last)</td></tr></table>
+<p>The last three live on <b>one</b> state <code>q1</code> as self-loops. The whole PDA has three states, whatever the grammar. (Sipser draws extra states to push a long body one symbol at a time; our label <code>ε, A → aSb</code> pushes the whole body in one move. They mean the same.)</p>
+<h3>Idea 3: why it works</h3>
+<p>Nondeterminism does the choosing. When variable A is on top, the PDA tries every rule for A in parallel. A branch that guessed a rule whose first terminal does not match the input dies at the next match arrow. The branch that follows the real derivation survives. So the PDA accepts w exactly when the grammar has a leftmost derivation of w.</p>
+<div class="recipe"><h4>Recipe · CFG to PDA</h4><ol>
+<li>Draw <code>q0 → q1</code> with <code>ε, ε → S$</code> (S on top of $).</li>
+<li>On <code>q1</code>, one self-loop label <code>ε, A → w</code> for <b>every</b> rule <code>A → w</code> (use <code>ε</code> for an empty body).</li>
+<li>On <code>q1</code>, one self-loop label <code>a, a → ε</code> for <b>every terminal</b> a.</li>
+<li>Draw <code>q1 → qf</code> with <code>ε, $ → ε</code>; qf is the only accepting state.</li>
+<li>Trace one short string: write the stack at every step and check that it follows a leftmost derivation.</li></ol></div>
+<p>Here is the builder. It takes any grammar with one-letter symbols, draws the PDA, lists which rule made which arrow, and runs a string. The second grammar is the expression grammar of the next worked question.</p>
+<div id="g2"></div>
+
+<h2>3. Worked designs: CFG → PDA</h2>
+<div class="exam"><div class="exam-src">TF 2013-14 Q1(a) · 7 marks · convert a CFG into an equivalent PDA</div>
+<div class="exam-q"><p>Convert the expression grammar <code>E → E + T | T;  T → T * F | F;  F → ( E ) | a</code> into an equivalent PDA.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p>The recipe above, line by line. Variables E, T, F; terminals <code>a + * ( )</code>; 6 rules, 5 terminal arrows. The PDA is the one in the builder (second figure), which is the right answer to hand in:</p>
+<div id="f2"></div>
+<p><b>Say in two lines:</b> the stack holds the unexpanded part of a leftmost derivation. An expand arrow rewrites the top variable; a match arrow cancels a terminal against the input. <b>Trace</b> of <code>a+a*a</code>: the stack goes <code>E$ → E+T$ → T+T$ → F+T$ → a+T$ → (match a) +T$ → (match +) T$ → T*F$ → F*F$ → a*F$ → … → $</code>, then <code>ε, $ → ε</code>.</p>
+<div id="t2"></div>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q2(a) · 8 marks + (b) · 7 marks · empty-stack PDA, then final-state</div>
+<div class="exam-q"><p>(a) Design a PDA <b>by empty stack</b> for the grammar <code>E → E + T | T;  T → T × F | F;  F → ( E ) | I;  I → a | b</code>. (b) Convert it into a PDA that accepts by final state.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>(a)</b> Acceptance by empty stack needs no marker and no accepting state. Start with the stack holding just <code>E</code>. One state, one self-loop, the same arrows as before: an expand arrow per rule, a match arrow per terminal.</p>
+<div id="f3"></div>
+<p>It accepts when the input is used up <b>and the stack is empty</b>. The stack empties exactly when every task on the pile has been done.</p>
+<p><b>(b)</b> Use the conversion of chapter 9: a new start state first pushes a fresh bottom marker <code>X₀</code> <i>under</i> E, and a new accepting state is reached by <code>ε, X₀ → ε</code> when the old machine would have emptied its stack. Pushing X₀ and E in one arrow is <code>ε, ε → E$</code>. So the answer to (b) is the three-state machine of the recipe: <b>the conversion of (b) is the recipe of this chapter</b>.</p>
+<div id="f3b"></div>
+</div></details></div>
+
+<h2>4. Tiny ideas: PDA → CFG</h2>
+<h3>Idea 4: a round trip</h3>
+<p>Think of a hiker with a rucksack (the stack). A <b>round trip</b> from camp <b>p</b> to camp <b>q</b> starts with some level in the rucksack and ends at the same level, and never takes out more than it put in. We name every kind of round trip: <code>A_pq</code> = "the set of input strings that can be read on a round trip from p to q". The grammar's start variable is <code>A_(start, accept)</code>: the whole run.</p>
+<h3>Idea 5: three kinds of round trip</h3>
+<table class="mat"><tr><th>Round trip from p to q</th><th>Rule</th></tr>
+<tr><td><b>Zero moves</b>, p = q. Nothing read.</td><td><code>A_pp → ε</code></td></tr>
+<tr><td><b>Splits in two</b>: the stack returns to its starting level at some middle state r.</td><td><code>A_pq → A_pr A_rq</code>, for every state r</td></tr>
+<tr><td><b>One symbol lives the whole trip</b>: the first move pushes t (reading a, going to r); the last move pops that same t (reading b, coming from s to q). In between is a round trip r → s.</td><td><code>A_pq → a A_rs b</code></td></tr></table>
+<p>The first move of a round trip must be a push (you cannot pop from an empty level). Then either that pushed symbol is popped at the very end (third rule), or it is popped earlier and the trip splits at that moment (second rule).</p>
+<h3>Idea 6: tidy the PDA first</h3>
+<p>The construction needs a PDA in <b>normal form</b>:</p>
+<table class="mat"><tr><th>Needed</th><th>How to get it</th></tr>
+<tr><td>One accepting state, reached with an <b>empty stack</b></td><td>Start with <code>ε, ε → $</code>; end with <code>ε, $ → ε</code> into one new accepting state. Pop everything first if needed.</td></tr>
+<tr><td>Every move either <b>pushes one</b> symbol or <b>pops one</b> symbol</td><td>A move that does both (<code>a, X → Y</code>): split into <code>a, X → ε</code> then <code>ε, ε → Y</code> through a new state. A move that does neither (<code>a, ε → ε</code>): push a dummy symbol, then pop it. Push a long string through a chain of new states.</td></tr></table>
+<h3>Idea 7: worked on a small machine</h3>
+<p>Here is aⁿbⁿ in normal form. Four states: s (start), p (the a's), r (the b's), f (accepting). The $ is pushed on the way from s to p and popped on the way to f.</p>
+<div id="f4"></div>
+<p>Pair every push with every pop of the same symbol:</p>
+<table class="mat"><tr><th>Push</th><th>Pop</th><th>Rule it gives</th></tr>
+<tr><td><code>s → p</code> pushes $</td><td><code>p → f</code> pops $</td><td><code>A_sf → A_pp</code> (nothing in between)</td></tr>
+<tr><td><code>s → p</code> pushes $</td><td><code>r → f</code> pops $</td><td><code>A_sf → A_pr</code></td></tr>
+<tr><td><code>p → p</code> reads a, pushes x</td><td><code>p → r</code> reads b, pops x</td><td><code>A_pr → a A_pp b</code></td></tr>
+<tr><td><code>p → p</code> reads a, pushes x</td><td><code>r → r</code> reads b, pops x</td><td><code>A_pr → a A_pr b</code></td></tr></table>
+<p>Add the rules <code>A_pp → ε</code> and the splitting rules. With 4 states the full construction has 16 variables and 72 possible rules, but only a few matter. The builder below throws away the useless ones and the variables that only produce ε:</p>
+<div id="g4"></div>
+<p>That is exactly <code>S → aSb | ab | ε</code> in disguise: <code>A_sf → ε | A_pr</code> and <code>A_pr → ab | a A_pr b</code>. Derivation of <code>aabb</code>: <code>A_sf ⇒ A_pr ⇒ a A_pr b ⇒ aabb</code>.</p>
+<p><b>Why it works (the proof, in two lines each).</b> <i>Every string of A_pq can be read on a round trip:</i> induct on the length of the derivation. A rule <code>a A_rs b</code> is the PDA pushing t, doing the round trip r → s, then popping t. A rule <code>A_pr A_rq</code> is two round trips one after the other. <i>Every round trip is generated:</i> induct on the number of moves. Look at the first move (a push of t). If t is popped at the last move, use <code>a A_rs b</code>. If t is popped earlier, the stack is back at the base level in some state r: use <code>A_pr A_rq</code> and apply the induction hypothesis to both shorter trips.</p>
+<p><i>HMU notation:</i> HMU writes the variable as <code>[pXq]</code>, meaning "going from p to q <b>pops</b> the single symbol X", for a PDA that accepts by empty stack. The rule is <code>[pXq] → a [r Y₁ s₁][s₁ Y₂ s₂]…</code>. The idea is identical; if the TF gives a PDA with a Z₀ and an empty-stack ending, answer in this notation.</p>
+
+<h2>5. The DPDA: what changes when guessing is forbidden</h2>
+<h3>Idea 8: one move at a time</h3>
+<p>A <b>deterministic PDA (DPDA)</b> has <b>at most one move</b> in every configuration. Two moves from the same state <b>compete</b> if both can fire at once: their input symbols are equal <i>or one of them is ε</i>, and the same for the symbol they pop. Note the ε rule: <code>a, ε → a</code> pops "nothing" and therefore fits <b>any</b> stack top, so it competes with <code>ε, $ → ε</code>. The checker lists every competing pair.</p>
+<p><b>Palindromes without a marker</b> (the machine of chapter 9) has competing pairs at the middle guess:</p>
+<div id="d1"></div>
+<p><b>w c wᴿ</b> has none: the c tells the machine when to switch.</p>
+<div id="d2"></div>
+<p>The aⁿbⁿ machine of chapter 9 also has a competing pair, strictly speaking: <code>a, ε → a</code> can fire while <code>ε, $ → ε</code> could fire too. To be a DPDA in the strict sense, pop and push back instead: <code>a, $ → a$</code> and <code>a, a → aa</code>, and make the "stack is back to $" test a peek that only happens in the b-phase.</p>
+<div id="d3"></div>
+<h3>Idea 9: what a DPDA can and cannot do</h3>
+<table class="mat"><tr><th>Fact</th><th>Note</th></tr>
+<tr><td>Every regular language is accepted by a DPDA.</td><td>Ignore the stack.</td></tr>
+<tr><td>Every DPDA is a PDA, so DPDA ⊆ PDA. The inclusion is <b>strict</b>.</td><td>Palindromes <code>w = wᴿ</code> are accepted by a PDA, by no DPDA. So <b>PDA ≠ DPDA</b>, unlike NFA = DFA.</td></tr>
+<tr><td>The languages of DPDAs are the <b>deterministic CFLs</b>.</td><td>They have unambiguous grammars; compilers' parsers (LR) are DPDAs.</td></tr>
+<tr><td>Known results (no proof expected): deterministic CFLs are closed under <b>complement</b>, but not under union or intersection.</td><td><code>{aⁿbⁿcᵐ} ∪ {aⁿbᵐcᵐ}</code> is context-free but not deterministic.</td></tr>
+<tr><td>Final state vs empty stack: for PDAs the same power. For DPDAs, <b>final state is stronger</b>.</td><td>An empty-stack DPDA cannot accept both <code>w</code> and an extension of w: the stack is already empty at w. Final-state acceptance has no such limit.</td></tr></table>
+
+<h2>Exam mode</h2>
+<table class="mat"><tr><th>Question</th><th>Where it appeared</th><th>What to do</th></tr>
+<tr><td>Convert this CFG to a PDA</td><td>2013-14 Q1(a), 2011-12 Q4(b), 2012-13 Q1(a), 2009-10 Q11(a), 2024-25 Q2(a)</td><td>The recipe. Final-state: 3 states. Empty-stack: 1 state.</td></tr>
+<tr><td>Prove every PDA has an equivalent CFG</td><td>2014-15 Q7(a), 2013-14 Q1(c), 2010-11 Q12(c), 2012-13 Q1(b)</td><td>Normal form, the <code>A_pq</code> construction, two inductions.</td></tr>
+<tr><td>Convert this PDA to a CFG</td><td>2010-11 Q13(b), 2009-10 Q11(b)</td><td>Pair each push with each pop of the same symbol; show the rules; delete useless variables.</td></tr>
+<tr><td>Final state ⇔ empty stack</td><td>Chapter 9</td><td>New bottom marker.</td></tr>
+<tr><td>What is a DPDA? Is it as powerful?</td><td>2009-10 Q11(c), CT-3 Q2(b)</td><td>Definition, then "no", with palindromes.</td></tr></table>
+<div class="write"><h4>What to write · CFG to PDA</h4><ol>
+<li>One sentence: "the stack holds the unfinished part of a leftmost derivation".</li>
+<li>The diagram: start arrow with <code>ε, ε → S$</code>, the self-loops (<b>every</b> rule and <b>every</b> terminal), the final <code>ε, $ → ε</code>.</li>
+<li>A table of arrows if the question asks for a transition function.</li>
+<li>A trace of one string, stack at every step.</li></ol></div>
+<div class="write"><h4>What to write · PDA to CFG (proof)</h4><ol>
+<li><b>Normal form</b>: one accepting state, stack empty at the end, each move pushes or pops. Say how you get it.</li>
+<li><b>Variables</b> <code>A_pq</code> for all pairs of states, with the meaning "strings that go from p to q with the same stack level, never dipping below it". Start variable <code>A_(q0, qaccept)</code>.</li>
+<li><b>The three rule types</b> exactly as in Idea 5.</li>
+<li><b>Correctness</b>: both inductions (derivation length; number of moves), as above.</li></ol></div>
+
+<h2>Test it yourself</h2>
+<p>This PDA was built by the recipe from <code>S → 0S0 | 1S1 | 0 | 1 | ε</code> (palindromes). Predict, then test: <code>0110</code>, <code>010</code>, <code>01</code>, <code>1001001</code>, and the empty string. It accepts the same strings as the hand-made palindrome PDA of chapter 9, with fewer ideas to invent.</p>
+<div id="try1"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Forgetting the match arrows.</b> Every terminal needs <code>a, a → ε</code>. Without them the PDA can never read input.</li>
+<li><b>Forgetting a rule.</b> There is one expand arrow per rule, including <code>A → ε</code> (label <code>ε, A → ε</code>).</li>
+<li><b>Pushing the body backwards.</b> The label <code>ε, S → aSb</code> puts a on top. In the HMU transition function the string is written the same way (left end on top).</li>
+<li><b>Pushing S without the marker, or the marker on top.</b> They go in together: <code>ε, ε → S$</code>, with S on top and $ underneath.</li>
+<li><b>Mixing up the two acceptance modes.</b> The empty-stack PDA has no <code>$</code> and no accepting state; the final-state PDA needs both.</li>
+<li><b>PDA → CFG without normalising.</b> A move that pops and pushes breaks the pairing rule.</li>
+<li><b>Only splitting rules, or only pairing rules.</b> You need all three types.</li>
+<li><b>Calling an ε-move "free".</b> In a DPDA an ε-move that could fire together with a symbol move is a conflict.</li>
+<li><b>"DPDA = PDA".</b> False. Palindromes.</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>CFG → PDA: <code>ε, ε → S$</code>; per rule <code>ε, A → w</code>; per terminal <code>a, a → ε</code>; <code>ε, $ → ε</code>. The stack is the leftmost derivation still to do.</li>
+<li>Empty-stack version: one state, the stack starts as S, no <code>$</code>, no accepting state.</li>
+<li>PDA → CFG: normal form, then <code>A_pp → ε</code>, <code>A_pq → A_pr A_rq</code>, <code>A_pq → a A_rs b</code> (push t … pop t). Start variable <code>A_(q0, qaccept)</code>.</li>
+<li>So CFL = languages of PDAs. Regular ⊊ DCFL ⊊ CFL.</li>
+<li>DPDA: no two moves can fire at once; ε-moves count as competing. Palindromes are not DPDA. <b>PDA ≠ DPDA.</b></li></ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+// every machine drawn on this page; tools/check.js loads this table and tests each one against its language
+const G_E = 'E -> E+T | T; T -> T*F | F; F -> (E) | a', G_E2 = 'E -> E+T | T; T -> T*F | F; F -> (E) | I; I -> a | b';
+const SPEC = {
+  ab: PDA.fromCFG('S -> aSb | ε'),
+  pal: PDA.fromCFG('S -> 0S0 | 1S1 | 0 | 1 | ε'),
+  expr: PDA.fromCFG(G_E),
+  exprE: PDA.fromCFG(G_E2, { empty: true }),
+  exprF: PDA.fromCFG(G_E2),
+  tx: PDA.fromCFG('S -> aTXb; T -> XTS | ε; X -> a | b'),
+  nine: PDA.fromCFG('S -> AS | A; A -> 0A | 1B | 1; B -> 0B | 0', { empty: true }),
+  easy: PDA.fromCFG('S -> aSb | ε'),
+  nf: { pda: true, start: 's', accept: 'f', t: 's -ε,ε→$-> p; p -a,ε→x-> p; p -b,x→ε-> r; r -b,x→ε-> r; r -ε,$→ε-> f; p -ε,$→ε-> f', pos: { s: [0, 0], p: [1, 0], r: [2, 1.4], f: [3, 0] }, down: ['r'] },
+  hand: { pda: true, start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -0,ε→0 | 1,ε→1-> q1; q1 -ε,ε→ε | 0,ε→ε | 1,ε→ε-> q2; q2 -0,0→ε | 1,1→ε-> q2; q2 -ε,$→ε-> q3' },
+  wcw: { pda: true, start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→a | b,ε→b-> q1; q1 -c,ε→ε-> q2; q2 -a,a→ε | b,b→ε-> q2; q2 -ε,$→ε-> q3' },
+  loose: { pda: true, start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→a-> q1; q1 -ε,ε→ε-> q2; q2 -b,a→ε-> q2; q2 -ε,$→ε-> q3' },
+  det: { pda: true, start: 's', accept: 'e,f', t: 's -ε,ε→$-> e; e -a,$→a$-> p; p -a,a→aa-> p; p -b,a→ε-> r; r -b,a→ε-> r; r -ε,$→$-> f', pos: { s: [0, 0], e: [1, 0], p: [2, 0], r: [3, 0], f: [4, 0] }, down: ['r'] },
+};
+cfgPda('#g1', 'S -> aSb | ε', 'aabb');
+cfgPda('#g2', G_E, 'a+a*a');
+automaton('#f2', SPEC.expr);
+pdaTrace('#t2', SPEC.expr, 'a+a*a');
+automaton('#f3', SPEC.exprE);
+automaton('#f3b', SPEC.exprF);
+automaton('#f4', SPEC.nf);
+pdaToCfg('#g4', SPEC.nf);
+dpdaCheck('#d1', SPEC.hand);
+dpdaCheck('#d2', SPEC.wcw);
+dpdaCheck('#d3', SPEC.det);
+tryPDA('#try1', SPEC.pal, { examples: ['0110', '010', '01', '1001001', ''] });
+
+practice('#p1', { id: 'c10-1', src: 'TF 2024-25 Q2(a) · 8 marks', q: 'Design a PDA <b>by empty stack</b> for <code>E → E + T | T;  T → T * F | F;  F → ( E ) | I;  I → a | b</code>. Trace <code>(a+b)*a</code> in your head by watching the stack.',
+  steps: ['Empty-stack acceptance: no $ and no accepting state. What does the stack hold at the start?', 'One state. One expand arrow per rule, one match arrow per terminal.'], figs: [SPEC.exprE],
+  answer: '<p>Start with the stack holding <code>E</code>. One state q with expand arrows <code>ε, E → E+T</code>, <code>ε, E → T</code>, … <code>ε, I → b</code> and match arrows <code>a, a → ε</code>, <code>b, b → ε</code>, <code>+, + → ε</code>, <code>*, * → ε</code>, <code>(, ( → ε</code>, <code>), ) → ε</code>. Accept when the input is used up and the stack is empty. The stack follows a leftmost derivation of the input: for <code>(a+b)*a</code> it goes <code>E → T → T*F → F*F → (E)*F → (E+T)*F → … → ε</code>.</p>' });
+practice('#p2', { id: 'c10-2', src: 'TF 2011-12 Q4(b) · 7 marks', q: 'Convert to a PDA: <code>S → aTXb;  T → XTS | ε;  X → a | b</code>.',
+  steps: ['Variables S, T, X. Terminals a, b. Count the arrows you need: rules plus terminals.', 'The empty body of T needs the label <code>ε, T → ε</code>.'], figs: [SPEC.tx],
+  answer: '<p>The three-state recipe: <code>ε, ε → S$</code>; expand arrows <code>ε, S → aTXb</code>, <code>ε, T → XTS</code>, <code>ε, T → ε</code>, <code>ε, X → a</code>, <code>ε, X → b</code>; match arrows <code>a, a → ε</code> and <code>b, b → ε</code>; and <code>ε, $ → ε</code> into qf. Check: <code>aab</code> is derived by <code>S ⇒ aTXb ⇒ aXb ⇒ aab</code>, and the stack runs <code>S$ → aTXb$ → TXb$ → Xb$ → ab$ → b$ → $</code>.</p>' });
+practice('#p3', { id: 'c10-3', src: 'TF 2009-10 Q11(a) · 5 marks', q: 'Convert to a PDA accepting by empty stack: <code>S → AS | A;  A → 0A | 1B | 1;  B → 0B | 0</code>.',
+  steps: ['Empty stack: one state, start with S on the stack.', 'Terminals are 0 and 1 only.'], figs: [SPEC.nine],
+  answer: '<p>One state q, initial stack <code>S</code>. Expand arrows: <code>ε, S → AS</code>, <code>ε, S → A</code>, <code>ε, A → 0A</code>, <code>ε, A → 1B</code>, <code>ε, A → 1</code>, <code>ε, B → 0B</code>, <code>ε, B → 0</code>. Match arrows: <code>0, 0 → ε</code>, <code>1, 1 → ε</code>. Accept by empty stack. The language is one or more blocks of the form <code>0*10*</code>. Try <code>1010</code>: the stack shows <code>S → AS → 1BS → 0BS → 0S → …</code>.</p>' });
+practice('#p4', { id: 'c10-4', src: 'Warm-up (idea check)', q: 'For <code>S → aSb | ε</code>, write the stack contents (top first) of the accepting run on <code>aabb</code> and compare with the leftmost derivation.',
+  steps: ['Start: <code>S$</code>. An expand arrow replaces the top; a match arrow removes it.'], figs: [SPEC.easy],
+  answer: '<p>Stack: <code>S$ → aSb$ → (match a) Sb$ → aSbb$ → (match a) Sbb$ → bb$ (S → ε) → b$ → $ → ε</code>. Derivation: <code>S ⇒ aSb ⇒ aaSbb ⇒ aabb</code>. At each step, <b>letters read + stack without $</b> is exactly the line of the derivation: <code>a·Sb</code> = aSb, <code>aa·Sbb</code> = aaSbb, <code>aa·bb</code> = aabb.</p>' });
+practice('#p5', { id: 'c10-5', src: 'TF 2010-11 Q13(b) idea · 8 marks', q: 'The machine in the figure is in normal form. Convert it to a CFG by the standard construction and show that <code>aabb</code> is derived.',
+  steps: ['Pair every push with every pop of the same symbol. There is one pair for $ and one for x.', 'Remember <code>A_pp → ε</code> and delete the variables that never help.'], figs: [SPEC.nf],
+  answer: '<p>Variables <code>A_pq</code> for p, q ∈ {s, p, r, f}. Pairing: ($ pushed s→p) with ($ popped p→f) gives <code>A_sf → A_pp</code>; with ($ popped r→f) gives <code>A_sf → A_pr</code>. (x pushed p→p reading a) with (x popped p→r reading b) gives <code>A_pr → a A_pp b</code>; with (x popped r→r reading b) gives <code>A_pr → a A_pr b</code>. Plus <code>A_pp → ε</code>. After tidying: <code>A_sf → ε | A_pr</code>, <code>A_pr → ab | a A_pr b</code>. <code>A_sf ⇒ A_pr ⇒ a A_pr b ⇒ a·ab·b = aabb</code>.</p>' });
+practice('#p6', { id: 'c10-6', src: 'TF 2014-15 Q7(a), 2013-14 Q1(c) · 7-9 marks', q: 'Prove that for every PDA P there is a CFG G with L(P) = L(G).',
+  steps: ['First: what shape must the PDA have? Then: what does the variable <code>A_pq</code> mean?', 'Three rule types. Then two inductions.'],
+  answer: '<p><b>Normal form:</b> one accepting state, stack empty before accepting, every move pushes one symbol or pops one symbol (add states for the rest). <b>Variables:</b> <code>A_pq</code> for every pair of states: the strings that take p to q with the same stack level, never dipping below. Start: <code>A_(q0, qaccept)</code>. <b>Rules:</b> <code>A_pp → ε</code>; <code>A_pq → A_pr A_rq</code> for every r; <code>A_pq → a A_rs b</code> whenever the PDA can go p → r reading a and pushing t, and s → q reading b and popping t. <b>Correct:</b> (1) A_pq ⇒* x implies a round trip on x: induct on the derivation length. (2) A round trip on x has a derivation: induct on the number of moves; look at the first push t: if it is popped last, use the third rule, else the stack returns to the base at some r and the second rule splits the trip.</p>' });
+practice('#p7', { id: 'c10-7', src: 'TF 2009-10 Q11(c), CT-3 Q2(b) · 5 marks', q: 'What is a deterministic PDA? Is it as powerful as a PDA? In the figure (palindromes), find the competing moves.',
+  steps: ['A DPDA has at most one applicable move per configuration. Which moves in the figure can fire together at q1?'], figs: [SPEC.hand],
+  answer: '<p>A DPDA has at most one move in every configuration; an ε-move may not compete with a symbol move. It is <b>weaker</b>: palindromes <code>w = wᴿ</code> need the nondeterministic guess of the middle, so they are accepted by a PDA but by no DPDA. Unlike NFA = DFA, <b>PDA ≠ DPDA</b>. In the figure, at q1 the move <code>ε, ε → ε</code> (guess the middle) competes with <code>0, ε → 0</code> and <code>1, ε → 1</code> (keep pushing), and so do the two odd-length guesses <code>0, ε → ε</code>, <code>1, ε → ε</code>: all read ε or the same symbol and pop nothing. With a marker (<code>w c wᴿ</code>) the competition disappears.</p>' });
+</script>
+</body>
+</html>

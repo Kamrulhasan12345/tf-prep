@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pumping lemma for CFLs · CSE 211 Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/book.css">
+<script>window.onerror = (m) => { document.body.dataset.err = m; };</script>
+<main>
+<div class="eyebrow"><a href="../index.html">CSE 211</a> · Part II · Context-free languages</div>
+<h1>Pumping lemma for CFLs</h1>
+<p class="lede">A finite automaton loops through a state, so one piece of a long string can be copied. A grammar loops through a variable that reappears under itself, so two pieces can be copied at once, one on each side. That is the whole lemma. Using it to show a language is <b>not</b> context-free is a recipe with one real skill: case analysis.</p>
+
+<div class="key"><p><b>The whole chapter on one screen</b></p><ol>
+<li><b>Lemma.</b> If L is context-free there is a number <b>p</b> such that every <code>w ∈ L</code> with <code>|w| ≥ p</code> can be cut into five pieces <code>w = u v x y z</code> with: (1) <code>u vⁱ x yⁱ z ∈ L</code> for <b>every</b> i ≥ 0; (2) <code>|vy| ≥ 1</code>; (3) <code>|vxy| ≤ p</code>.</li>
+<li><b>Why.</b> A long string has a tall parse tree; a tall tree has a path where some variable A repeats; the part between the two A's can be repeated or deleted.</li>
+<li><b>Use it only to show non-CFL.</b> Game: the adversary picks p and the split; you pick w and i. You must beat <b>every</b> legal split.</li>
+<li><b>The skill:</b> since <code>|vxy| ≤ p</code>, the window vxy is short. Choose w so that the window cannot reach every kind of symbol. Then pumping changes some counts but not others.</li>
+<li>Classic non-CFLs: <code>aⁿbⁿcⁿ</code>, <code>aⁿbᵐcⁿdᵐ</code>, <code>ww</code>, <code>a^(n²)</code>. Note <code>aⁿbⁿ</code> <b>is</b> context-free: no argument can break it.</li></ol></div>
+
+<h2>1. A story: the org chart</h2>
+<p>A company has only <b>k job titles</b>. Every person reports to a boss, and the boss's team is the set of people below. Now look at a <b>chain of command</b> from the boss at the top down to someone at the bottom. If the chain has more than k people in it, two of them have the <b>same title</b>. Say two Directors, one above the other.</p>
+<p>The lower Director's team could be <b>swapped in</b> where the upper Director's whole team stood: the company still makes sense, but is now smaller. Or the upper Director's team could be placed under the lower one again and again: the company gets bigger and bigger, always valid.</p>
+<p>A parse tree is the org chart. The titles are the variables. The team of a person is the substring below that node. Swapping teams cuts or repeats the pieces <b>around</b> the lower team.</p>
+
+<h2>2. Tiny ideas</h2>
+<h3>Idea 1: a long string needs a tall tree</h3>
+<p>Put the grammar in Chomsky normal form (chapter 8): every node has two children or is a leaf. A binary tree whose longest path has n edges has at most <code>2ⁿ⁻¹</code> leaves. So if the string is long, <b>the tree is tall</b>. With m variables, a string of length at least <code>2ᵐ</code> forces a path with more than m variables on it.</p>
+<h3>Idea 2: pigeonhole gives a repeated variable</h3>
+<p>A path with more than m variables (and only m different ones exist) must use some variable A <b>twice</b>. Take the lowest such pair. Name the pieces:</p>
+<ul><li>the <b>lower</b> A yields <code>x</code>;</li>
+<li>the <b>upper</b> A yields <code>v x y</code> (the stuff on both sides of the lower A is v and y);</li>
+<li>everything outside the upper A is <code>u</code> (left) and <code>z</code> (right).</li></ul>
+<p>Here is a small tree for <code>aaabbb</code> from <code>S → aSb | ab</code>. The repeated variable is S (the middle S above the lowest S):</p>
+<div id="tr1"></div>
+<p>Middle S yields <code>aabb</code>, lowest S yields <code>ab</code>. So <b>u = a, v = a, x = ab, y = b, z = b</b>.</p>
+<h3>Idea 3: cut and paste</h3>
+<p>The upper A can be replaced by the lower A's tree (pump <b>down</b>, i = 0), or the lower A can be replaced by a copy of the upper A's tree again and again (pump <b>up</b>). The pieces v and y grow or vanish together:</p>
+<div class="tbl"><table class="mat" id="pt"></table></div>
+<p>All of them are in <code>{aⁿbⁿ}</code>, as the lemma promises.</p>
+<h3>Idea 4: the two side conditions</h3>
+<table class="mat"><tr><th>Condition</th><th>Why it holds</th></tr>
+<tr><td><code>|vy| ≥ 1</code></td><td>In CNF the upper A uses a rule <code>A → BC</code>. One of B, C leads to the lower A; the <b>other</b> yields at least one letter, and that letter lies in v or y.</td></tr>
+<tr><td><code>|vxy| ≤ p</code></td><td>We took the repeat from the <b>lowest</b> part of the longest path, so the upper A has a subtree of small height. Small height means few leaves: at most <code>2ᵐ = p</code>.</td></tr></table>
+<h3>Idea 5: compare with the regular lemma</h3>
+<table class="mat"><tr><th></th><th>Regular (chapter 6)</th><th>Context-free</th></tr>
+<tr><td>Loop is</td><td>a repeated <b>state</b></td><td>a repeated <b>variable</b></td></tr>
+<tr><td>Pieces</td><td>w = x y z, pump y</td><td>w = u v x y z, pump v and y <b>together</b></td></tr>
+<tr><td>Window rule</td><td><code>|xy| ≤ p</code>, and the window is at the <b>start</b></td><td><code>|vxy| ≤ p</code>, and the window can be <b>anywhere</b></td></tr>
+<tr><td>Non-empty piece</td><td><code>|y| ≥ 1</code></td><td><code>|vy| ≥ 1</code> (one of them may be empty)</td></tr></table>
+<p><i>HMU notation:</i> HMU writes <code>z = uvwxy</code> with <code>|vwx| ≤ n</code> and <code>vx ≠ ε</code> and pumps <code>uvⁱwxⁱy</code>. Their <code>w</code> in the middle is our <code>x</code>, and their last <code>x</code> is our <code>y</code>. Same lemma.</p>
+
+<div class="exam"><div class="exam-src">TF 2022-23 Q9 · 15 marks · state and prove (you may use: a CNF parse tree whose longest path has n edges yields at most 2ⁿ⁻¹ letters)</div>
+<div class="exam-q"><p>State and prove the pumping lemma for context-free languages.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Statement.</b> For every context-free L there is p ≥ 1 such that every <code>w ∈ L</code> with <code>|w| ≥ p</code> has a split <code>w = uvxyz</code> with (1) <code>uvⁱxyⁱz ∈ L</code> for all i ≥ 0, (2) <code>|vy| &gt; 0</code>, (3) <code>|vxy| ≤ p</code>.</p>
+<p><b>Proof.</b></p>
+<ol><li>If L is ∅ or {ε}, any p works (no string is long enough). Otherwise let G be a CNF grammar for <code>L − {ε}</code> with <b>m variables</b>. Put <b>p = 2ᵐ</b>.</li>
+<li>Take <code>w ∈ L</code>, <code>|w| ≥ p</code>, and a parse tree for it. If its longest path had at most m edges, the given theorem would give <code>|w| ≤ 2ᵐ⁻¹ &lt; p</code>. So the longest path has at least m + 1 edges, hence at least <b>m + 1 variables</b> on it (the last node is a leaf).</li>
+<li>Look at the <b>lowest m + 1 variables</b> on that longest path. By <b>pigeonhole</b> two of them are the same variable A: an upper one and a lower one. The lower A yields x; the upper A yields vxy; the rest of w is u and z. So <code>S ⇒* uAz</code>, <code>A ⇒* vAy</code>, <code>A ⇒* x</code>.</li>
+<li><b>Pumping.</b> <code>S ⇒* uAz ⇒* uvⁱAyⁱz ⇒* uvⁱxyⁱz</code> for every i ≥ 0 (use <code>A ⇒* vAy</code> i times, then <code>A ⇒* x</code>; i = 0 skips straight to x).</li>
+<li><b>|vy| &gt; 0.</b> The upper A uses <code>A → BC</code>. One of B, C contains the lower A; the other yields a non-empty string (CNF has no ε-rules), and that string is part of v or y.</li>
+<li><b>|vxy| ≤ p.</b> The upper A is among the last m + 1 variables of a <i>longest</i> path, so the path from it down has at most m + 1 edges. By the given theorem its yield <code>vxy</code> has length at most <code>2ᵐ = p</code>. ∎</li></ol>
+</div></details></div>
+
+<h2>3. Play the adversary</h2>
+<p>The game below plays the lemma against you. The language is fixed, the pumping length p is chosen by the adversary (the slider), and we pick the string w. <b>You</b> are the adversary: cut w into <code>u v x y z</code> by typing the lengths of u, v, x and y (z is whatever is left). The table pumps i = 0, 1, 2, 3 and says which results are still in L.</p>
+<p>Try first <b>aⁿbⁿcⁿ</b>: it is impossible to survive. Then switch to <b>aⁿbⁿ</b> (context-free!): the game finds splits that survive, since no proof can exist. Click "Try every legal split" in both.</p>
+<div id="game"></div>
+
+<h2>4. The recipe</h2>
+<div class="recipe"><h4>Recipe · prove L is not context-free</h4><ol>
+<li><b>Assume</b> L is context-free. Let <b>p</b> be its pumping length. (You do not know p. Never fix it.)</li>
+<li><b>Choose w ∈ L</b> in terms of p, with <code>|w| ≥ p</code>. Make every block of equal symbols <b>at least p long</b>, so that a window of length p cannot cover a whole block and cannot stretch across <b>three</b> blocks.</li>
+<li>Let <code>w = uvxyz</code> be <b>any</b> split with <code>|vxy| ≤ p</code> and <code>|vy| ≥ 1</code>. (The adversary chooses it. Do not choose it yourself.)</li>
+<li><b>Case analysis on where vxy sits.</b> List the cases: inside one block; across two neighbouring blocks. (Three blocks are impossible because of the window.)</li>
+<li>In each case say what pumping does and pick an <b>i</b> (usually 0 or 2) with <code>uvⁱxyⁱz ∉ L</code>.</li>
+<li>Every legal split fails, which contradicts the lemma. So <b>L is not context-free</b>.</li></ol></div>
+
+<h2>5. Worked proofs</h2>
+<div class="exam"><div class="exam-src">TF 2012-13 Q2(b), 2016-17 Q7(c), 2023-24 Q7, 2021-22 Q8 · 10-15 marks</div>
+<div class="exam-q"><p>Show that <code>L = { aⁿbⁿcⁿ : n ≥ 0 }</code> is not context-free. (In 2021-22 and 2023-24: first <b>give</b> a non-context-free language, 5 marks, then prove it, 10 marks.)</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Which language?</b> Take <code>aⁿbⁿcⁿ</code>. A stack can compare two counts (push for a, pop for b) but then nothing is left to compare with the c's.</p>
+<p><b>Proof.</b> Suppose L is context-free with pumping length p. Let <code>w = aᵖbᵖcᵖ</code>. Then <code>w ∈ L</code> and <code>|w| = 3p ≥ p</code>. Take any split <code>w = uvxyz</code> with <code>|vxy| ≤ p</code> and <code>|vy| ≥ 1</code>.</p>
+<p>Since <code>|vxy| ≤ p</code>, vxy <b>cannot contain both an a and a c</b> (the b's between them are p symbols long). So vxy has at most two kinds of letter. Cases:</p>
+<table class="mat"><tr><th>Where vxy sits</th><th>What i = 2 does</th><th>Result</th></tr>
+<tr><td>only a's</td><td>more a's, same b's and c's</td><td>#a &gt; #b: not in L</td></tr>
+<tr><td>only b's</td><td>more b's</td><td>#b &gt; #a: not in L</td></tr>
+<tr><td>only c's</td><td>more c's</td><td>#c &gt; #a: not in L</td></tr>
+<tr><td>a's and b's (across the a|b border)</td><td>more a's and/or b's, c's unchanged</td><td>#c is now smaller than #a or #b: not in L</td></tr>
+<tr><td>b's and c's (across the b|c border)</td><td>more b's and/or c's, a's unchanged</td><td>#a is now smaller than #b or #c: not in L</td></tr></table>
+<p>(If v or y itself contains two different letters, then <code>uv²xy²z</code> has them out of order, an a after a b for instance, and is not in L at all.) In every case <code>uv²xy²z ∉ L</code>. This contradicts the lemma, so L is not context-free. ∎</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">TF 2024-25 Q13(a) · 12 marks</div>
+<div class="exam-q"><p>Show that <code>L = { aⁿ bᵐ cⁿ dᵐ : n, m ≥ 0 }</code> is not context-free.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Idea.</b> The a's pair with the c's, and the b's pair with the d's. The pairs <b>cross</b> instead of nesting, and a stack only handles nesting. In the proof: neighbouring blocks never contain both halves of a pair.</p>
+<p><b>Proof.</b> Suppose L is context-free with pumping length p. Let <code>w = aᵖbᵖcᵖdᵖ ∈ L</code>. Take any legal split. Since <code>|vxy| ≤ p</code>, vxy lies inside one block or across two <b>neighbouring</b> blocks (a|b, b|c or c|d). It cannot touch a and c, or b and d, since a block of p symbols lies between them.</p>
+<p>Since <code>|vy| ≥ 1</code>, pumping <b>changes at least one letter's count</b>. Consider <code>uv²xy²z</code> (more of the letter(s) in vy). The letter that grew has a <b>partner</b> (a with c, b with d). The partner is not in vxy, because partners are two blocks apart, so the partner's count did <b>not</b> grow. Now the count of a differs from the count of c, or the count of b from the count of d. So <code>uv²xy²z ∉ L</code>. (If v or y mixes two letters, the order of blocks is broken and the string is not in L for that reason.) Contradiction. ∎</p>
+</div></details></div>
+
+<div class="exam"><div class="exam-src">Slides · the classic copy language</div>
+<div class="exam-q"><p>Show that <code>L = { ww : w ∈ {0,1}* }</code> is not context-free.</p></div>
+<details><summary>Answer</summary><div class="exam-a">
+<p><b>Shortcut (if closure may be used).</b> <code>L ∩ 0*1*0*1* = { 0ⁿ1ᵐ0ⁿ1ᵐ }</code>, which is the "aⁿbᵐcⁿdᵐ" language just shown not to be context-free. CFLs are closed under intersection with a regular language. So L is not context-free.</p>
+<p><b>Direct pumping proof.</b> Take <code>s = 0ᵖ1ᵖ0ᵖ1ᵖ = ww</code> with w = 0ᵖ1ᵖ. Let <code>s = uvxyz</code> be any legal split and <code>k = |vy| ≥ 1</code>. If k is odd, the pumped string has odd length and is not of the form ww. Let k be even.</p>
+<ul><li><b>vxy lies in the first half.</b> i = 2: the string starts with 0, but the midpoint has moved right by k/2 and now sits in the first block of 1's (the pumped part is before the midpoint, and k ≤ p), so the second half starts with 1. Not ww.</li>
+<li><b>vxy lies in the second half.</b> i = 2: the string ends with 1, but the first half now ends k/2 symbols into the second block of 0's, so it ends with 0. Not ww.</li>
+<li><b>vxy straddles the middle</b> (it lies in the 1ᵖ0ᵖ border). i = 0: the string is <code>0ᵖ1ᵖ⁻ᵃ0ᵖ⁻ᵇ1ᵖ</code> with a + b ≥ 1. If it were rr, r would start with 0ᵖ, so the second r starts with 0ᵖ, but the second block of 0's has only p − b zeros. If b = 0 then a ≥ 1 and the two copies of r would have different numbers of 1's. Not ww.</li></ul>
+<p>Every legal split leaves L: contradiction. ∎</p>
+</div></details></div>
+
+<h2>6. Closure shortcuts</h2>
+<ul><li><b>CFL ∩ regular is a CFL.</b> To show a language L is not CF, intersect with a regular language R and show <code>L ∩ R</code> is not CF. Example: <code>L = {w : #a = #b = #c}</code>. Then <code>L ∩ a*b*c* = {aⁿbⁿcⁿ}</code>, not CF. So L is not CF.</li>
+<li><b>CFLs are not closed under intersection:</b> <code>{aⁿbⁿcᵐ} ∩ {aᵐbⁿcⁿ} = {aⁿbⁿcⁿ}</code>, and both are context-free. Hence <b>not closed under complement</b> either (De Morgan: complement and union would give intersection).</li>
+<li>If the question says "use the pumping lemma", write the full pumping proof. The shortcut is for when you are allowed to use closure.</li></ul>
+
+<h2>Exam mode</h2>
+<p>The CFL pumping lemma was asked in <b>all four</b> of the most recent papers (2021-22 Q8, 2022-23 Q9, 2023-24 Q7, 2024-25 Q13a), 12-15 marks each. Shapes: "give a non-CFL and prove it", "state and prove the lemma", a specific language. Older papers: 2012-13 Q2(b), 2013-14 Q2(c) and Q7(c), 2014-15 Q6(b), 2016-17 Q7(c), 2008-09 Q1(ii) ("design a PDA or prove it impossible": the answer is the proof).</p>
+<div class="write"><h4>What to write · a non-CFL proof</h4><ol>
+<li><b>Assume</b> L is context-free; let p be its pumping length.</li>
+<li><b>Choose w</b> in terms of p and check <code>w ∈ L</code>, <code>|w| ≥ p</code>.</li>
+<li><b>Any split</b> w = uvxyz with <code>|vxy| ≤ p</code>, <code>|vy| ≥ 1</code>.</li>
+<li><b>Cases</b> for where vxy sits (one block; two neighbouring blocks). Say why three blocks is impossible.</li>
+<li>For each case: <b>pump</b> (i = 0 or 2) and show <code>uvⁱxyⁱz ∉ L</code>. Compute counts or write the new string.</li>
+<li><b>Conclude</b>: a contradiction, so L is not context-free.</li></ol></div>
+
+<h2>Test it yourself</h2>
+<p>Pick <b>aⁿbᵐcⁿdᵐ</b>. Choose p = 4. Predict: can any split survive? Try to find one that keeps all four i = 0..3 inside L, then press "Try every legal split".</p>
+<div id="game2"></div>
+
+<h2>Common traps</h2>
+<div class="trap"><h4>Traps</h4><ul>
+<li><b>Choosing the split yourself.</b> "Let v = a and y = b …" is wrong. The adversary picks the split; you must handle <b>all</b> of them.</li>
+<li><b>Fixing p.</b> "Let p = 3" is wrong. p is given; your w must be in terms of p.</li>
+<li><b>A w that is not in L</b>, or shorter than p.</li>
+<li><b>Forgetting the window.</b> Without <code>|vxy| ≤ p</code> the vxy could span everything and the cases would be endless. Use it to cut cases down.</li>
+<li><b>Assuming v and y lie in the same block.</b> They may be in different blocks (v in the a's, y in the b's). You handle them together.</li>
+<li><b>Missing a case</b>, especially the borders (a|b, b|c, c|d).</li>
+<li><b>Only trying i = 2.</b> Sometimes i = 0 is the one that breaks it (for example when a block is also needed to be larger).</li>
+<li><b>Using the lemma to prove a language IS context-free.</b> It only works in one direction. <code>aⁿbⁿ</code> is context-free and "survives" every split. To show CF you need a grammar or a PDA.</li>
+<li><b>Mixing up the regular and the CFL lemma.</b> Five pieces, two pumped, window anywhere.</li>
+<li><b>Unary languages.</b> For <code>a^(n²)</code> both v and y are a's, so pumping adds <code>k = |vy|</code> with 1 ≤ k ≤ p. Then <code>p² &lt; p² + k ≤ p² + p &lt; (p+1)²</code>: not a perfect square. (A known fact: every context-free language over one letter is regular, so you may also quote the regular lemma; but give the direct proof unless you are asked for the shortcut.)</li></ul></div>
+
+<h2>Practice (mandatory)</h2>
+<div id="p1"></div><div id="p2"></div><div id="p3"></div><div id="p4"></div><div id="p5"></div><div id="p6"></div><div id="p7"></div>
+
+<div class="key"><p><b>One-minute summary</b></p><ol>
+<li>L context-free ⇒ ∃p: every <code>w ∈ L</code>, <code>|w| ≥ p</code>, splits <code>uvxyz</code> with <code>|vy| ≥ 1</code>, <code>|vxy| ≤ p</code>, <code>uvⁱxyⁱz ∈ L</code> for all i ≥ 0.</li>
+<li>Proof idea: long string ⇒ tall tree ⇒ repeated variable on a path (pigeonhole) ⇒ copy or delete the pieces around the lower copy. p = 2ᵐ for m variables.</li>
+<li>Only for showing languages are <b>not</b> CF. You pick w and i; the adversary picks p and the split.</li>
+<li>Choose w with long blocks. The window of length p touches at most two neighbouring blocks, so pumping changes some counts and not others.</li>
+<li>Do the cases: one block, two neighbouring blocks. Pick i = 0 or 2.</li>
+<li>Non-CFLs: aⁿbⁿcⁿ, aⁿbᵐcⁿdᵐ, ww, a^(n²). CFL: aⁿbⁿ. Closure: CFL ∩ regular is CFL; CFLs are not closed under intersection or complement.</li></ol></div>
+</main>
+<script src="../assets/book.js"></script>
+<script src="../assets/toc.js"></script>
+<script>
+parseTree('#tr1', 'S -> aSb | ab', ['S->aSb', 'S->aSb', 'S->ab']);
+document.getElementById('pt').innerHTML = '<tr><th>i</th><th>u vⁱ x yⁱ z</th><th>string</th><th></th></tr>' + [0, 1, 2, 3].map(i =>
+  `<tr><td>${i}</td><td><code>a · a${i === 1 ? '' : '<sup>' + i + '</sup>'} · ab · b${i === 1 ? '' : '<sup>' + i + '</sup>'} · b</code></td><td><code>${CP.pump('aaabbb', 1, 1, 2, 1, i)}</code></td><td>${CP.langs.anbn.inL(CP.pump('aaabbb', 1, 1, 2, 1, i)) ? '<b class="good">in L</b>' : '<b class="bad">not in L</b>'}</td></tr>`).join('');
+cfpumpGame('#game', { lang: 'abc' });
+cfpumpGame('#game2', { lang: 'abcd' });
+
+practice('#p1', { id: 'c11-1', src: 'Concept check · 5 marks', q: 'Can the CFL pumping lemma be used to prove that <code>{aⁿbⁿ}</code> is context-free? What does it show for a language that <b>is</b> context-free, and for one that is not?',
+  steps: ['Read the lemma again: it starts "if L is context-free then …". Which way does the implication go?'],
+  answer: '<p>No. The lemma says <i>context-free ⇒ pumpable</i>. It cannot show a language <b>is</b> context-free, since pumpable languages exist that are not context-free. For a context-free language like <code>aⁿbⁿ</code> some split always survives (v = a, y = b), so the game cannot be won. For a language that is not context-free, we exhibit a string w such that <b>every</b> legal split has an i that leaves the language; that contradicts the lemma. To show <code>aⁿbⁿ</code> is context-free write the grammar <code>S → aSb | ε</code>.</p>' });
+practice('#p2', { id: 'c11-2', src: 'TF 2013-14 Q7(c) · 6 marks', q: 'Show that <code>{ aⁿ b²ⁿ c³ⁿ : n ≥ 0 }</code> is not context-free.',
+  steps: ['Same shape as aⁿbⁿcⁿ. Choose w = aᵖb²ᵖc³ᵖ.', 'vxy has at most two kinds of letter, so one count stays fixed. Does the ratio 1 : 2 : 3 survive pumping?'],
+  answer: '<p>Assume context-free with pumping length p. Take <code>w = aᵖb²ᵖc³ᵖ ∈ L</code>. The a-block has length p, the b-block 2p, the c-block 3p; any <code>vxy</code> with <code>|vxy| ≤ p</code> sits inside one block or across two neighbouring blocks, so one of the three letters is <b>missing</b> from vy (a and c are separated by 2p b\'s). With i = 2 the letters in vy grow and the missing one does not, so the counts are no longer in ratio 1 : 2 : 3. (E.g. only a\'s grow: #a &gt; p but #b = 2p, so #b ≠ 2#a.) If v or y mixes two letters, the blocks are out of order. So <code>uv²xy²z ∉ L</code> for every split: contradiction.</p>' });
+practice('#p3', { id: 'c11-3', src: 'TF 2013-14 Q2(c)(i) · 9 marks', q: 'Show that <code>{ 0ⁿ1ⁿ0ⁿ1ⁿ : n ≥ 0 }</code> is not context-free.',
+  steps: ['Four blocks of length p: 0ᵖ1ᵖ0ᵖ1ᵖ. What can a window of length p touch?', 'At least one block is untouched. Pump with i = 2.'],
+  answer: '<p>Take <code>w = 0ᵖ1ᵖ0ᵖ1ᵖ</code>. A window of length at most p touches at most <b>two neighbouring blocks</b>, so at least two of the four blocks keep their length while at least one block grows (<code>|vy| ≥ 1</code>) under i = 2. Then the four block lengths are not all equal, and the pumped string, if it still has the shape 0*1*0*1*, is not in L (it needs equal blocks). If v or y contains both a 0 and a 1, the pumped string has more than four blocks (the shape is broken), so it is not in L either. Contradiction.</p>' });
+practice('#p4', { id: 'c11-4', src: 'TF 2013-14 Q2(c)(ii) · 9 marks', q: 'Show that <code>{ 0ⁿ # 0²ⁿ # 0³ⁿ : n ≥ 0 }</code> is not context-free.',
+  steps: ['w = 0ᵖ#0²ᵖ#0³ᵖ. What if vy contains a #?', 'If not, only 0s are pumped, in at most two neighbouring zero-blocks. Which block does not change?'],
+  answer: '<p>Take <code>w = 0ᵖ#0²ᵖ#0³ᵖ</code>. <b>Case 1: vy contains a #.</b> With i = 0 one # is lost, and every string in L has exactly two #: not in L. <b>Case 2: vy has only 0s.</b> The window touches at most two neighbouring zero-blocks (they are separated by a #), so at least one of the three blocks is unchanged while another grows (i = 2). The new block lengths cannot be in the ratio 1 : 2 : 3 any more: if the first block grows by a, the second must grow by 2a and the third by 3a, but vy touches at most two of them, so the proportions break. Not in L. Contradiction.</p>' });
+practice('#p5', { id: 'c11-5', src: 'Spot the error (in the style of the "B. L. Perfunctory" questions)', q: 'Two students prove <code>L = {aⁿbⁿcⁿ}</code> is not context-free. <b>(i)</b> "Let p be the pumping length and w = aᵖbᵖcᵖ. Take v = a, x = ε, y = a. Then uv²xy²z = aᵖ⁺²bᵖcᵖ ∉ L, contradiction." <b>(ii)</b> "Let w = a³b³c³. Split v = a, x = ε, y = ε. Then uv²xy²z = a⁴b³c³ ∉ L." What is wrong?',
+  steps: ['Who picks the split? Who picks p?'],
+  answer: '<p><b>(i)</b> The student <b>chose the split</b>. The adversary chooses it, so one bad split proves nothing: you must show that <b>every</b> legal split fails. The cases are: inside the a\'s, inside the b\'s, inside the c\'s, across a|b, across b|c, and the proof must treat each of them (for v = a, y = b, for example, the pumped string is aᵖ⁺¹bᵖ⁺¹cᵖ, which is also outside L, but that has to be argued). <b>(ii)</b> The student <b>fixed p = 3</b>. The lemma gives p; you cannot choose it. w must be written in terms of p, and the split is again the adversary\'s choice.</p>' });
+practice('#p6', { id: 'c11-6', src: 'TF 2014-15 Q6(b) · 7 marks', q: 'Show that <code>L = { aⁿ bʲ cᵏ : k = j·n }</code> over {a, b, c} is not context-free.',
+  steps: ['k = j·n is a product. A good witness makes k = p²: w = aᵖbᵖc^(p²).', 'Cases: vy has no c; vy is only c; vy has both b and c.'],
+  answer: '<p>Take <code>w = aᵖbᵖc^(p²) ∈ L</code>. Let <code>w = uvxyz</code> be any legal split. <b>Case 1: vy has no c</b> (inside the a-block, inside the b-block, or across a|b). With i = 2, a or b (or both) grows and the number of c\'s stays p²; the product (p+α)(p+β) with α + β ≥ 1 exceeds p², so k ≠ j·n. <b>Case 2: vy is only c\'s.</b> i = 2 gives p² + γ c\'s (γ ≥ 1) with j·n = p²: not in L. <b>Case 3: vy has b\'s and c\'s</b> (the window crosses the b|c border; it cannot reach a\'s, since the b-block has p symbols). Put i = 0: the string has p − β b\'s and p² − γ c\'s, with β ≥ 1 (b\'s removed), γ ≥ 1 and β + γ ≤ p. It would be in L only if p² − γ = p(p − β), i.e. γ = pβ ≥ p, which makes β + γ ≥ p + 1 &gt; p: impossible. (If vy has a\'s and c\'s it would span all the b\'s plus more than p symbols: impossible.) Every case leaves L: contradiction.</p>' });
+practice('#p7', { id: 'c11-7', src: 'TF 2022-23 Q9 · 15 marks', q: 'State and prove the pumping lemma for context-free languages. You may use: if a CNF parse tree yields a string w and its longest path has n edges, then |w| ≤ 2ⁿ⁻¹.',
+  steps: ['What should p be, in terms of the grammar? (m variables.)', 'Which variables of the longest path do you apply the pigeonhole principle to, and why that choice gives |vxy| ≤ p?'],
+  answer: '<p><b>Statement:</b> L context-free ⇒ ∃p, every <code>w ∈ L</code> with <code>|w| ≥ p</code> splits as <code>uvxyz</code> with <code>uvⁱxyⁱz ∈ L</code> (i ≥ 0), <code>|vy| &gt; 0</code>, <code>|vxy| ≤ p</code>. <b>Proof:</b> CNF grammar with m variables, <b>p = 2ᵐ</b>. A parse tree of w (|w| ≥ 2ᵐ) has a longest path of at least m + 1 edges, so at least m + 1 variables. Among the <b>lowest m + 1</b> variables on it two coincide: A (upper) and A (lower). Lower A yields x, upper A yields vxy; <code>S ⇒* uAz</code>, <code>A ⇒* vAy</code>, <code>A ⇒* x</code>. <b>Pumping:</b> repeat <code>A ⇒* vAy</code> i times: <code>uvⁱxyⁱz ∈ L</code>. <b>|vy| &gt; 0:</b> the upper A has a rule <code>A → BC</code>; the child not containing the lower A yields a non-empty string. <b>|vxy| ≤ p:</b> the path below the upper A has at most m + 1 edges, so by the given theorem its yield has length at most 2ᵐ = p. ∎</p>' });
+</script>
+</body>
+</html>

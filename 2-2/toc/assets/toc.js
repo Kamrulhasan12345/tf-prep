@@ -503,7 +503,67 @@ const PDA = (() => {
   }
   const accepts = (m, w) => run(m, w).ok;
   const cfg = (m, c, s) => `(${c.q}, ${s.slice(c.i).join('') || 'ε'}, ${c.st || 'ε'})`;
-  return { mk, alphabet, run, accepts, cfg };
+  // CFG -> PDA (Sipser 2.2; o.empty gives the one-state HMU version that accepts by empty stack): push $ then S, then loop: pop a variable and push a rule body, or match a terminal against the top.
+  // Needs one-character symbols (a variable is one capital letter), because a push label is read one character per stack symbol.
+  function fromCFG(src, o = {}) {
+    const g = CF.parse(src);
+    for (const r of g.rules) for (const x of [r[0], ...r[1]]) if (x.length !== 1) throw new Error('fromCFG needs one-character symbols: ' + x);
+    const loop = [...g.rules.map(r => `ε,${r[0]}→${r[1].join('') || 'ε'}`), ...g.terms.map(a => `${a},${a}→ε`)];
+    if (o.empty) return { pda: true, mode: 'empty', init: g.start, start: 'q', accept: '', t: `q -${loop.join(' | ')}-> q` }; // one state, the stack starts holding S, accept by empty stack
+    return { pda: true, start: 'q0', accept: 'qf', t: `q0 -ε,ε→${g.start}$-> q1; q1 -${loop.join(' | ')}-> q1; q1 -ε,$→ε-> qf`, pos: { q0: [0, 0], q1: [1.3, 0], qf: [2.6, 0] } };
+  }
+  // PDA -> CFG (Sipser 2.2, lemma 2.27). The machine must have one accepting state, empty its stack before accepting, and every move
+  // must either push one symbol or pop one symbol (not both, not neither). A_pq generates the strings that take p (empty stack) to q (empty stack).
+  function toCFG(m) {
+    if (m.accept.length !== 1) throw new Error('toCFG needs exactly one accepting state');
+    for (const t of m.tr) if (!!t.push === !!t.pop || t.push.length > 1) throw new Error('every move must push one symbol or pop one symbol');
+    const S = m.states, nm = (p, q) => `A_${p}${q}`, rules = [];
+    for (const p of S) rules.push([nm(p, p), []]);
+    for (const p of S) for (const q of S) for (const r of S) rules.push([nm(p, q), [nm(p, r), nm(r, q)]]);
+    for (const u of m.tr.filter(t => t.push)) for (const d of m.tr.filter(t => t.pop === u.push)) rules.push([nm(u.from, d.to), [u.a, nm(u.to, d.from), d.a].filter(Boolean)]);
+    const start = nm(m.start, m.accept[0]), gen = new Set(), isV = x => /^A_/.test(x);
+    for (let ch = true; ch;) { ch = false; for (const [h, b] of rules) if (!gen.has(h) && b.every(x => !isV(x) || gen.has(x))) { gen.add(h); ch = true; } }
+    const ok = rules.filter(([h, b]) => gen.has(h) && b.every(x => !isV(x) || gen.has(x))), reach = new Set([start]);
+    for (let ch = true; ch;) { ch = false; for (const [h, b] of ok) if (reach.has(h)) for (const x of b) if (isV(x) && !reach.has(x)) { reach.add(x); ch = true; } }
+    const kept = ok.filter(([h]) => reach.has(h));
+    // tidy: a variable whose only rule is ε is deleted from every body, and a rule A → A (only ε-variables around it) says nothing
+    let cur = kept.map(([h, b]) => [h, b.slice()]);
+    const eps = new Set();
+    for (let ch = true; ch;) { ch = false; for (const v of new Set(cur.map(r => r[0]))) if (v !== start && !eps.has(v) && cur.filter(r => r[0] === v).every(r => r[1].every(x => x === v || eps.has(x)))) { eps.add(v); ch = true; } }
+    cur = cur.filter(([h, b]) => !eps.has(h)).map(([h, b]) => [h, b.filter(x => !eps.has(x))]).filter(([h, b]) => !(b.length === 1 && b[0] === h));
+    const seen = new Set(), uniq = cur.filter(([h, b]) => { const k = h + '>' + b.join(' '); return seen.has(k) ? false : (seen.add(k), true); });
+    return { g: CF.mkg(uniq, start), total: rules.length, kept: kept.length, vars: S.length * S.length };
+  }
+  // two moves that could both fire in one configuration (a DPDA must have none): same state, symbols equal or one is ε, pops equal or one is ε
+  function conflicts(m) {
+    const ok = (x, y) => x === '' || y === '' || x === y, out = [];
+    for (let i = 0; i < m.tr.length; i++) for (let j = i + 1; j < m.tr.length; j++) {
+      const s = m.tr[i], t = m.tr[j];
+      if (s.from === t.from && ok(s.a, t.a) && ok(s.pop, t.pop)) out.push([s, t]);
+    }
+    return out;
+  }
+  return { mk, alphabet, run, accepts, cfg, fromCFG, toCFG, conflicts };
+})();
+
+// ---------- pumping lemma for context-free languages (pure) ----------
+// A split is (ul, vl, xl, yl): w = u v x y z. Legal: |vy| >= 1 and |vxy| <= p.
+const CP = (() => {
+  const sq = n => Math.round(Math.sqrt(n)) ** 2 === n;
+  const blocks = (s, re) => { const m = s.match(re); return m && m.slice(1).map(x => x.length); };
+  const langs = {
+    abc: { name: 'aⁿbⁿcⁿ  (n ≥ 0)', wtxt: 'aᵖbᵖcᵖ', w: p => 'a'.repeat(p) + 'b'.repeat(p) + 'c'.repeat(p), inL: s => { const t = blocks(s, /^(a*)(b*)(c*)$/); return !!t && t[0] === t[1] && t[1] === t[2]; } },
+    abcd: { name: 'aⁿbᵐcⁿdᵐ  (n, m ≥ 0)', wtxt: 'aᵖbᵖcᵖdᵖ', w: p => 'a'.repeat(p) + 'b'.repeat(p) + 'c'.repeat(p) + 'd'.repeat(p), inL: s => { const t = blocks(s, /^(a*)(b*)(c*)(d*)$/); return !!t && t[0] === t[2] && t[1] === t[3]; } },
+    ww: { name: 'ww  (w a binary string)', wtxt: '0ᵖ1ᵖ0ᵖ1ᵖ', w: p => '0'.repeat(p) + '1'.repeat(p) + '0'.repeat(p) + '1'.repeat(p), inL: s => s.length % 2 === 0 && s.slice(0, s.length / 2) === s.slice(s.length / 2) },
+    sq: { name: 'a^(n²)  (n ≥ 0)', wtxt: 'a^(p²)', w: p => 'a'.repeat(p * p), inL: s => /^a*$/.test(s) && sq(s.length) },
+    anbn: { name: 'aⁿbⁿ  (n ≥ 0)  (CONTEXT-FREE!)', wtxt: 'aᵖbᵖ', cf: true, w: p => 'a'.repeat(p) + 'b'.repeat(p), inL: s => { const t = blocks(s, /^(a*)(b*)$/); return !!t && t[0] === t[1]; } },
+  };
+  const legal = (w, p, ul, vl, xl, yl) => [ul, vl, xl, yl].every(n => Number.isInteger(n) && n >= 0) && vl + yl >= 1 && vl + xl + yl <= p && ul + vl + xl + yl <= w.length;
+  const parts = (w, ul, vl, xl, yl) => { let k = 0; return [ul, vl, xl, yl].map(n => w.slice(k, k += n)).concat(w.slice(k)); };
+  const pump = (w, ul, vl, xl, yl, i) => { const [u, v, x, y, z] = parts(w, ul, vl, xl, yl); return u + v.repeat(i) + x + y.repeat(i) + z; };
+  const splits = (w, p) => { const o = []; for (let ul = 0; ul <= w.length; ul++) for (let vl = 0; vl <= p; vl++) for (let xl = 0; vl + xl <= p; xl++) for (let yl = 0; vl + xl + yl <= p; yl++) if (legal(w, p, ul, vl, xl, yl)) o.push([ul, vl, xl, yl]); return o; };
+  const breaker = (L, w, [ul, vl, xl, yl]) => { for (let i = 0; i <= 4; i++) if (!L.inL(pump(w, ul, vl, xl, yl, i))) return i; return -1; };
+  return { langs, legal, parts, pump, splits, breaker };
 })();
 
 // ---------- widgets (browser only) ----------
@@ -792,6 +852,84 @@ if (typeof document !== 'undefined') {
     h.querySelector('.go').addEventListener('click', go);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     h.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { inp.value = b.dataset.s; go(); }));
+    return h;
+  };
+
+  // 9. cfgPda(sel, grammar, input): CFG → PDA builder. Shows the grammar, the machine it turns into, which rule made which arrow, and a stack trace of one string.
+  window.cfgPda = function cfgPda(sel, src, input, o = {}) {
+    const h = host(sel), g = CF.parse(src), spec = PDA.fromCFG(g), m = PDA.mk(spec);
+    const rows = [`<tr><td>start</td><td><code>ε, ε → ${g.start}$</code></td><td>q0 → q1</td><td>put the marker <code>$</code>, then the start variable on top</td></tr>`]
+      .concat(g.rules.map(r => `<tr><td><code>${r[0]} → ${CF.body(r[1])}</code></td><td><code>ε, ${r[0]} → ${r[1].join('') || 'ε'}</code></td><td>q1 loop</td><td>pop the variable, push its body</td></tr>`))
+      .concat(g.terms.map(a => `<tr><td>terminal <code>${a}</code></td><td><code>${a}, ${a} → ε</code></td><td>q1 loop</td><td>top is ${a} and the input is ${a}: cancel both</td></tr>`))
+      .concat([`<tr><td>end</td><td><code>ε, $ → ε</code></td><td>q1 → qf</td><td>only the marker is left: finish</td></tr>`]);
+    h.innerHTML = `<div class="figlabel">The grammar</div>${gram(g)}<div class="figlabel">The three-state PDA it becomes</div><div class="cp-fig"></div>` +
+      `<div class="tbl"><table class="mat"><tr><th>From</th><th>Arrow</th><th>Where</th><th>Job</th></tr>${rows.join('')}</table></div>` +
+      (input !== undefined ? `<div class="figlabel">Run on <code>${input || 'ε'}</code>: the stack always holds what is still to be derived</div><div class="cp-run"></div>` : '');
+    window.automaton(h.querySelector('.cp-fig'), spec);
+    if (input !== undefined) window.pdaTrace(h.querySelector('.cp-run'), spec, input, o);
+    return h;
+  };
+  // 10. pdaToCfg(sel, spec): PDA → CFG by the triple construction, with the unused variables thrown away
+  window.pdaToCfg = function pdaToCfg(sel, spec, o = {}) {
+    const h = host(sel), m = norm(spec), r = PDA.toCFG(m);
+    h.innerHTML = `${o.fig ? '<div class="cp-fig"></div>' : ''}<p>With ${m.states.length} states there are ${r.vars} variables <code>A_pq</code> and ${r.total} possible rules. Only ${r.kept} are useful (they can finish and can be reached from <b>${r.g.start}</b>). After deleting variables that can only produce ε, what is left is:</p>${gram(r.g)}`;
+    if (o.fig) window.automaton(h.querySelector('.cp-fig'), spec);
+    return h;
+  };
+  // 11. dpdaCheck(sel, spec): list every pair of moves that could fire together
+  window.dpdaCheck = function dpdaCheck(sel, spec) {
+    const h = host(sel), m = norm(spec), cs = PDA.conflicts(m), lab = t => `${t.from} <code>${t.a || 'ε'}, ${t.pop || 'ε'} → ${t.push || 'ε'}</code> → ${t.to}`;
+    h.innerHTML = `<div class="cp-fig"></div>` + (cs.length
+      ? `<p><b class="bad">Not deterministic.</b> ${cs.length} pair${cs.length > 1 ? 's' : ''} of moves can both fire in the same configuration:</p><ul>${cs.map(([s, t]) => `<li>${lab(s)} &nbsp;and&nbsp; ${lab(t)}</li>`).join('')}</ul>`
+      : `<p><b class="good">Deterministic.</b> From every state, for every (input symbol, stack top), at most one move applies (an ε-move never competes with a symbol move on the same top).</p>`);
+    window.automaton(h.querySelector('.cp-fig'), spec);
+    return h;
+  };
+
+  // 12. cfpumpGame(sel, {lang}): the CFL pumping game with the five-piece split w = u v x y z
+  window.cfpumpGame = function cfpumpGame(sel, o = {}) {
+    const h = host(sel), keys = Object.keys(CP.langs);
+    h.classList.add('game');
+    h.innerHTML = `<div class="g-row"><label>Language <select>${keys.map(k => `<option value="${k}">${CP.langs[k].name}</option>`).join('')}</select></label></div>
+      <div class="g-row"><b>1.</b> The adversary says the pumping length is <b>p</b>: <input type="range" class="gp" min="2" max="6" value="4" aria-label="pumping length p"> p = <b class="pv">4</b></div>
+      <div class="g-row"><b>2.</b> We pick <code class="wt"></code>:</div>
+      <div class="g-str wv"></div>
+      <div class="g-row"><b>3.</b> You (the adversary) cut <code>w = u v x y z</code>. Lengths: u <input type="number" class="gu" min="0" value="0"> v <input type="number" class="gv" min="0" value="1"> x <input type="number" class="gx" min="0" value="0"> y <input type="number" class="gy" min="0" value="0"> <button type="button" class="rand">Random legal split</button></div>
+      <div class="g-str sv"></div>
+      <div class="g-out" aria-live="polite"></div>
+      <div class="g-row"><button type="button" class="all">Try every legal split</button></div>
+      <div class="g-all" aria-live="polite"></div>`;
+    const q = c => h.querySelector(c), sel1 = q('select'), gp = q('.gp'), ins = ['.gu', '.gv', '.gx', '.gy'].map(q);
+    sel1.value = o.lang && CP.langs[o.lang] ? o.lang : keys[0];
+    const cur = () => { const L = CP.langs[sel1.value], p = +gp.value; return { L, p, w: L.w(p) }; };
+    const span = (t, c) => t ? `<span class="${c}">${t}</span>` : '';
+    const vis = t => t.length > 22 ? t.slice(0, 9) + '…' + t.slice(-7) : t;
+    const redraw = () => {
+      const { L, p, w } = cur(), n = ins.map(e => +e.value), out = q('.g-out');
+      q('.pv').textContent = p; q('.wt').textContent = L.wtxt + ' = ' + (w.length > 28 ? w.slice(0, 12) + '…' + w.slice(-8) : w) + '  (length ' + w.length + ')';
+      q('.wv').innerHTML = [...w.length > 40 ? w.slice(0, 40) + '…' : w].map(c => `<i>${c}</i>`).join('');
+      q('.all').closest('.g-row').nextElementSibling.innerHTML = '';
+      if (!CP.legal(w, p, ...n)) {
+        q('.sv').innerHTML = '';
+        const [ul, vl, xl, yl] = n;
+        out.innerHTML = `<span class="bad">Illegal split.</span> ` + (vl + yl < 1 ? 'v and y cannot both be empty.' : vl + xl + yl > p ? `|vxy| = ${vl + xl + yl} but it must be at most p = ${p}.` : ul + vl + xl + yl > w.length ? `the pieces are longer than w (${w.length} symbols).` : 'lengths must be whole numbers, 0 or more.');
+        return;
+      }
+      const [u, v, x, y, z] = CP.parts(w, ...n);
+      q('.sv').innerHTML = [[u, 'sz'], [v, 'sy'], [x, 'sx'], [y, 'sy'], [z, 'sz']].map(([t, c], i) => span(vis(t) || 'ε', c)).join('') + ` <span class="muted">u · v · x · y · z</span>`;
+      const rows = [0, 1, 2, 3].map(i => { const t = CP.pump(w, ...n, i), inl = L.inL(t); return `<tr><td>i = ${i}</td><td><code>${t.length > 34 ? t.slice(0, 14) + '…' + t.slice(-12) : t || 'ε'}</code> (length ${t.length})</td><td>${inl ? '<b class="good">in L</b>' : '<b class="bad">NOT in L</b>'}</td></tr>`; }).join('');
+      const b = CP.breaker(L, w, n);
+      out.innerHTML = `<div class="tbl"><table class="mat">${rows}</table></div>` + (b >= 0 ? `<b class="bad">We win.</b> Pumping with i = ${b} gives a string outside L, so this split fails.` : `<b class="good">You survive this split</b>: every pumped string we tried stays in L.`);
+    };
+    const reset = () => { const { p } = cur(); ins.forEach(e => { e.max = p; }); [0, 1, 0, 0].forEach((v, i) => { ins[i].value = v; }); redraw(); };
+    q('.rand').addEventListener('click', () => { const { w, p } = cur(), a = CP.splits(w, p), s = a[Math.floor(Math.random() * a.length)]; s.forEach((v, i) => { ins[i].value = v; }); redraw(); });
+    q('.all').addEventListener('click', () => {
+      const { L, w, p } = cur(), a = CP.splits(w, p), live = a.filter(s => CP.breaker(L, w, s) < 0);
+      q('.g-all').innerHTML = !live.length ? `<b class="bad">All ${a.length} legal splits lose.</b> Whatever the adversary does, some i throws the string out of L. That is the contradiction: L is not context-free.`
+        : `<b class="good">${live.length} of ${a.length} legal splits survive</b> (for example u, v, x, y lengths ${live[0].join(', ')}). We cannot win this game, which is consistent with L being context-free.`;
+    });
+    ins.forEach(e => e.addEventListener('input', redraw)); gp.addEventListener('input', reset); sel1.addEventListener('change', reset);
+    reset();
     return h;
   };
 

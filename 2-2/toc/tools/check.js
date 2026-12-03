@@ -1,8 +1,8 @@
 // Self-check for the CSE 211 engine: node 2-2/toc/tools/check.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL; this.CF = CF; this.PDA = PDA;', ctx);
-const FA = ctx.FA, PL = ctx.PL, CF = ctx.CF, PDA = ctx.PDA;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/toc.js'), 'utf8') + '\n;this.FA = FA; this.PL = PL; this.CF = CF; this.PDA = PDA; this.CP = CP;', ctx);
+const FA = ctx.FA, PL = ctx.PL, CF = ctx.CF, PDA = ctx.PDA, CP = ctx.CP;
 const acc = (spec, w) => FA.run(FA.mk(spec), w).ok;
 
 // DFA: contains 11
@@ -341,6 +341,91 @@ for (const w of strs('(a+*)', 5)) assert(CF.trees('E -> E+T | T; T -> T*F | F; F
   assert.strictEqual(PDA.run(M.anbn, 'aabb').path.map(c => PDA.cfg(M.anbn, c, [...'aabb'])).join(' | '), '(q0, aabb, ε) | (q1, aabb, $) | (q1, abb, a$) | (q1, bb, aa$) | (q2, bb, aa$) | (q2, b, a$) | (q2, ε, $) | (q3, ε, ε)');
   assert(PDA.accepts(M.nm, '00111') && !PDA.accepts(M.nm, '0011111') && PDA.accepts(M.a2b, 'abb'));
   assert(PDA.accepts(M.jik, 'abbc') && !PDA.accepts(M.jik, 'abbbc')); assert(PDA.accepts(M.abcd, 'aabcdd'));
+}
+
+// ---------- chapter 10: CFG -> PDA, PDA -> CFG, determinism ----------
+{
+  for (const [src, alpha, n] of [
+    ['S -> aSb | ε', 'ab', 8], ['S -> 0S0 | 1S1 | 0 | 1 | ε', '01', 8], ['S -> (S)S | ε', '()', 8],
+    ['S -> aTXb; T -> XTS | ε; X -> a | b', 'ab', 6], ['S -> BS | A; A -> 0A | ε; B -> BB1 | 2', '012', 5],
+    ['E -> E+T | T; T -> T*F | F; F -> (E) | a', 'a+*()', 5],
+  ]) { const m = PDA.mk(PDA.fromCFG(src));
+    for (const w of strs(alpha, n)) assert.strictEqual(PDA.accepts(m, w), CF.trees(src, w) > 0, src + ' on "' + w + '"'); }
+  for (const src of ['E -> E+T | T; T -> T*F | F; F -> (E) | I; I -> a | b', 'S -> AS | A; A -> 0A | 1B | 1; B -> 0B | 0', 'S -> aTXb; T -> XTS | ε; X -> a | b']) {
+    const m = PDA.mk(PDA.fromCFG(src, { empty: true })), alpha = [...new Set(CF.parse(src).terms)].join('');
+    assert.strictEqual(m.mode, 'empty');
+    for (const w of strs(alpha, alpha.length > 4 ? 4 : 6)) assert.strictEqual(PDA.accepts(m, w), CF.trees(src, w) > 0, 'empty-stack ' + src + ' on "' + w + '"'); }
+  // the stack really is a leftmost derivation: S -> aSb | ε on aabb
+  assert.strictEqual(PDA.run(PDA.mk(PDA.fromCFG('S -> aSb | ε')), 'aabb').path.map(c => c.st).join('|'), '|S$|aSb$|Sb$|aSbb$|Sbb$|bb$|b$|$|');
+  // PDA -> CFG: machines in normal form, grammar and machine agree
+  const nf = [
+    ['s -ε,ε→$-> p; p -a,ε→x-> p; p -b,x→ε-> r; r -b,x→ε-> r; r -ε,$→ε-> f; p -ε,$→ε-> f', 's', 'f', 'ab', 8],
+    ['s -ε,ε→$-> p; p -0,ε→x-> p; p -1,x→ε-> p; p -ε,$→ε-> f', 's', 'f', '01', 8],
+    ['s -ε,ε→$-> p; p -a,ε→x-> p; p -ε,x→ε-> q; q -a,ε→x-> q; q -b,x→ε-> q; q -ε,$→ε-> f', 's', 'f', 'ab', 8],
+  ];
+  for (const [t, st, ac, alpha, n] of nf) { const m = PDA.mk({ start: st, accept: ac, t }), r = PDA.toCFG(m);
+    assert(r.kept < r.total);
+    for (const w of strs(alpha, n)) assert.strictEqual(CF.trees(r.g, w) > 0, PDA.accepts(m, w), 'toCFG ' + t + ' on "' + w + '"'); }
+  assert.strictEqual(CF.show(PDA.toCFG(PDA.mk({ start: 's', accept: 'f', t: nf[0][0] })).g).join('|'), 'A_sf → A_pr | ε|A_pr → ab | a A_pr b');
+  assert.throws(() => PDA.toCFG(PDA.mk({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→ε-> q3' })));
+  // DPDA check: palindromes without a marker are not deterministic, with a marker they are, and so is a^n b^n
+  const pal = PDA.mk({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -0,ε→0 | 1,ε→1-> q1; q1 -ε,ε→ε | 0,ε→ε | 1,ε→ε-> q2; q2 -0,0→ε | 1,1→ε-> q2; q2 -ε,$→ε-> q3' });
+  assert(PDA.conflicts(pal).length >= 3);
+  assert.strictEqual(PDA.conflicts(PDA.mk({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→a | b,ε→b-> q1; q1 -c,ε→ε-> q2; q2 -a,a→ε | b,b→ε-> q2; q2 -ε,$→ε-> q3' })).length, 0);
+  // the chapter 9 a^n b^n machine "a,ε→a" competes with the "ε,$→ε" move, so strictly it is NOT deterministic; the version that always pops is
+  assert(PDA.conflicts(PDA.mk({ start: 'q0', accept: 'q3', t: 'q0 -ε,ε→$-> q1; q1 -a,ε→a-> q1; q1 -ε,ε→ε-> q2; q2 -b,a→ε-> q2; q2 -ε,$→ε-> q3' })).length > 0);
+  const det = PDA.mk({ start: 's', accept: 'e,f', t: 's -ε,ε→$-> e; e -a,$→a$-> p; p -a,a→aa-> p; p -b,a→ε-> r; r -b,a→ε-> r; r -ε,$→$-> f' });
+  assert.strictEqual(PDA.conflicts(det).length, 0);
+  for (const w of strs('ab', 9)) assert.strictEqual(PDA.accepts(det, w), /^a*b*$/.test(w) && cnt(w, 'a') === cnt(w, 'b'), 'det a^n b^n ' + w);
+}
+
+// ---------- chapter 11: pumping lemma for CFLs ----------
+{
+  const L = CP.langs;
+  assert.strictEqual(CP.pump('aabbcc', 1, 1, 0, 1, 2), 'aaabbbcc');   // u=a v=a x=ε y=b z=bcc
+  assert.strictEqual(CP.pump('aabbcc', 1, 1, 0, 1, 0), 'abcc');
+  assert.strictEqual(CP.parts('aabbcc', 1, 1, 0, 1).join('|'), 'a|a||b|bcc');
+  assert(CP.legal('aabbcc', 2, 1, 1, 0, 0) && CP.legal('aabbcc', 3, 1, 1, 1, 0));
+  assert(!CP.legal('aabbcc', 2, 0, 0, 0, 0) && !CP.legal('aabbcc', 2, 0, 2, 1, 0) && !CP.legal('aabbcc', 2, 5, 2, 0, 0));
+  for (const p of [2, 3, 4, 5]) for (const k of ['abc', 'abcd', 'ww', 'sq', 'anbn']) {
+    const w = L[k].w(p), sp = CP.splits(w, p), live = sp.filter(s => CP.breaker(L[k], w, s) < 0);
+    assert(L[k].inL(w), k + ' witness is in L'); assert(sp.every(s => CP.legal(w, p, ...s)) && sp.length > 0);
+    if (L[k].cf) assert(live.length > 0, k + ' is context-free: some split survives'); else assert.strictEqual(live.length, 0, k + ' p=' + p + ' all splits lose');
+  }
+  // the textbook argument: |vxy| <= p so vxy never touches all three letters of a^p b^p c^p
+  for (const p of [3, 4, 5]) { const w = L.abc.w(p); for (const s of CP.splits(w, p)) { const [, v, x, y] = CP.parts(w, ...s), t = new Set(v + x + y); assert(t.size <= 2, 'vxy misses a letter'); } }
+}
+
+// ---------- the machines drawn in chapter 10 ----------
+{ const html = fs.readFileSync(path.join(__dirname, '../ch/10-cfg-to-pda-pda-to.html'), 'utf8'), js = html.split('<script>').pop().split('</script>')[0];
+  const noop = () => ({}), pc = vm.createContext({ automaton: noop, pdaTrace: noop, tryPDA: noop, practice: noop, cfgPda: noop, pdaToCfg: noop, dpdaCheck: noop, PDA, window: {} });
+  vm.runInContext(js + '\n;this.SPEC = SPEC;', pc);
+  const M = {}; for (const k of Object.keys(pc.SPEC)) { M[k] = PDA.mk(pc.SPEC[k]); assert(FA.svg(M[k]).includes('<svg'), 'draws ' + k); }
+  const T = (k, alpha, n, f) => { for (const w of strs(alpha, n)) assert.strictEqual(PDA.accepts(M[k], w), !!f(w), k + ' on "' + w + '"'); };
+  const G = (k, g, alpha, n) => T(k, alpha, n, w => CF.trees(g, w) > 0);
+  const E2 = 'E -> E+T | T; T -> T*F | F; F -> (E) | I; I -> a | b';
+  G('ab', 'S -> aSb | ε', 'ab', 8); G('easy', 'S -> aSb | ε', 'ab', 8); G('pal', 'S -> 0S0 | 1S1 | 0 | 1 | ε', '01', 8);
+  G('expr', 'E -> E+T | T; T -> T*F | F; F -> (E) | a', 'a+*()', 5); G('exprE', E2, 'ab+*()', 4); G('exprF', E2, 'ab+*()', 4);
+  G('tx', 'S -> aTXb; T -> XTS | ε; X -> a | b', 'ab', 6); G('nine', 'S -> AS | A; A -> 0A | 1B | 1; B -> 0B | 0', '01', 7);
+  assert.strictEqual(M.exprE.mode, 'empty'); assert.strictEqual(M.exprE.init, 'E');
+  T('nf', 'ab', 8, w => /^a*b*$/.test(w) && cnt(w, 'a') === cnt(w, 'b'));
+  T('hand', '01', 8, w => w === [...w].reverse().join(''));
+  T('wcw', 'abc', 7, w => /^[ab]*c[ab]*$/.test(w) && w.split('c')[0] === [...w.split('c')[1]].reverse().join(''));
+  T('det', 'ab', 8, w => /^a*b*$/.test(w) && cnt(w, 'a') === cnt(w, 'b'));
+  T('loose', 'ab', 8, w => /^a*b*$/.test(w) && cnt(w, 'a') === cnt(w, 'b'));
+  assert(PDA.conflicts(M.hand).length > 0 && PDA.conflicts(M.loose).length > 0 && PDA.conflicts(M.wcw).length === 0 && PDA.conflicts(M.det).length === 0);
+  const r = PDA.toCFG(M.nf); assert.strictEqual([r.vars, r.total, r.kept].join(), '16,72,16');
+}
+
+// the practice languages of chapter 11: every legal split of the chosen witness loses
+{
+  const mk = (inL, w) => ({ inL, w });
+  const star = (a, b, c) => mk(s => { const m = s.match(/^(a*)(b*)(c*)$/); return !!m && m[1].length * b === m[2].length * a && m[1].length * c === m[3].length * a; }, p => 'a'.repeat(p * a) + 'b'.repeat(p * b) + 'c'.repeat(p * c));
+  const hash = mk(s => { const m = s.match(/^(0*)#(0*)#(0*)$/); return !!m && m[2].length === 2 * m[1].length && m[3].length === 3 * m[1].length; }, p => '0'.repeat(p) + '#' + '0'.repeat(2 * p) + '#' + '0'.repeat(3 * p));
+  const four = mk(s => { const m = s.match(/^(0*)(1*)(0*)(1*)$/); return !!m && m[1].length === m[2].length && m[2].length === m[3].length && m[3].length === m[4].length; }, p => '0'.repeat(p) + '1'.repeat(p) + '0'.repeat(p) + '1'.repeat(p));
+  const prod = mk(s => { const m = s.match(/^(a*)(b*)(c*)$/); return !!m && m[3].length === m[1].length * m[2].length; }, p => 'a'.repeat(p) + 'b'.repeat(p) + 'c'.repeat(p * p));
+  for (const [name, L, ps] of [['a^n b^2n c^3n', star(1, 2, 3), [2, 3, 4]], ['0^n#0^2n#0^3n', hash, [2, 3, 4]], ['0^n1^n0^n1^n', four, [2, 3, 4, 5]], ['k=jn', prod, [2, 3, 4]]])
+    for (const p of ps) { const w = L.w(p); assert(L.inL(w), name + ' witness'); for (const sp of CP.splits(w, p)) assert(CP.breaker(L, w, sp) >= 0, name + ' p=' + p + ' split ' + sp); }
 }
 
 console.log('toc check: all good');
