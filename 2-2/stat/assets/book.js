@@ -5,9 +5,9 @@ const BOOK = {
   // they show in the contents as plain text, not links. Move a chapter out of a soon part once its file exists.
   parts: [
     { group: 'Start here' },
-    { title: 'Course', chapters: [['index.html', 'Course map and past questions', 'start']] },
+    { title: 'Course', chapters: [['index.html', 'Course map and past questions', 'start'], ['start/01-redo.html', 'Redo list', 'plan'], ['last-night.html', 'Last-night sheet', 'plan']] },
     { group: 'The book' },
-    { title: "Part I \u00b7 Describing data", soon: true, chapters: [
+    { title: "Part I \u00b7 Describing data", chapters: [
       ["ch/01-data-sampling-tables-and-graphs.html", "Data, sampling, tables and graphs", "descriptive"],
       ["ch/02-mean-median-mode-s-d.html", "Mean, median, mode, s.d., variance, CV", "descriptive"],
       ["ch/03-moments-skewness-kurtosis.html", "Moments, skewness, kurtosis", "descriptive"] ] },
